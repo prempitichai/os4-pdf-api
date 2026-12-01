@@ -10,6 +10,7 @@ POST /generate_power_of_attorney — ข้อมูลจาก GAS (_poaPayloa
   - ข้อสุดท้าย + ข้อความปิดท้าย + ระยะเวลา + อากร + ช่องลงนาม อยู่หน้าเดียวกันเสมอ (ไม่มีหน้าที่มีแต่ลายเซ็น)
   - หัวกระดาษบริษัท / ลายน้ำทุกหน้า (merge_multi_page) · เลขที่ + หน้า x / y ทุกหน้า (build_css)
 ช่องลงนาม = class เดียวกับหนังสือฝึกอบรม / ตักเตือน — ตรา+อากร / ผู้มอบ / ผู้รับมอบ / พยาน คนละแถว (_sign_table)
+kind 'sub' (2026-12-01) = หนังสือมอบอำนาจช่วง: ผู้มอบ = ผู้รับมอบตามหนังสือเดิม (sub.docNumber / docDate / by) · ไม่มีตราบริษัท · ตอบ kind กลับให้ GAS ตรวจว่ารองรับ
 ไม่มีภาพลายเซ็น (ลงนามด้วยมือ) ; stampKey = ตราบริษัทแทนวงกลม "ประทับตรา"
 """
 
@@ -96,16 +97,27 @@ def _build_poa_html(d):
     addr = g('companyAddress')
     intro = ('โดยหนังสือฉบับนี้ ข้าพเจ้า %s (&ldquo;บริษัท&rdquo;) โดย %s กรรมการผู้มีอำนาจลงนาม%s ขอมอบอำนาจให้ %s มีอำนาจในการกระทำหรือดำเนินการดังต่อไปนี้'
              % (nowrap(_esc(co)), _join(gr_txt, g('grantorJoin') or 'และ'), (' สำนักงานใหญ่ตั้งอยู่' + ('' if addr.startswith('เลขที่') else 'เลขที่') + ' ' + nowrap(_esc(addr))) if addr else '', to_txt))
+    is_sub = d.get('kind') == 'sub'
+    lb = 'ช่วง' if is_sub else ''          # คำต่อท้าย: หนังสือมอบอำนาจ(ช่วง) / ผู้มอบอำนาจ(ช่วง) / ผู้รับมอบอำนาจ(ช่วง)
+    if is_sub:
+        sub = d.get('sub') if isinstance(d.get('sub'), dict) else {}
+        sg = lambda k: _esc(str(sub.get(k, '') or '').strip())
+        intro = ('โดยหนังสือฉบับนี้ ข้าพเจ้า %s (&ldquo;ผู้มอบอำนาจช่วง&rdquo;) ในฐานะผู้รับมอบอำนาจของ %s (&ldquo;บริษัท&rdquo;)%s ตามหนังสือมอบอำนาจเลขที่ %s ลงวันที่ %s%s '
+                 'ขอมอบอำนาจช่วงให้ %s (&ldquo;ผู้รับมอบอำนาจช่วง&rdquo;) มีอำนาจในการกระทำหรือดำเนินการแทนภายในขอบเขตแห่งหนังสือมอบอำนาจดังกล่าว ดังต่อไปนี้'
+                 % (_join(gr_txt, g('grantorJoin') or 'และ'), nowrap(_esc(co)), (' สำนักงานใหญ่ตั้งอยู่' + ('' if addr.startswith('เลขที่') else 'เลขที่') + ' ' + nowrap(_esc(addr))) if addr else '',
+                    sg('docNumber'), sg('docDate'), (' ซึ่งลงนามโดย ' + sg('by') + ' กรรมการผู้มีอำนาจลงนาม') if sg('by') else '', to_txt))
     if d.get('untilRevoked'):
-        period = 'หนังสือมอบอำนาจฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s จนกว่าบริษัทจะเพิกถอนเป็นหนังสือ' % _esc(g('periodFrom') or g('docDate'))
+        period = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s จนกว่า%sจะเพิกถอนเป็นหนังสือ' % (lb, _esc(g('periodFrom') or g('docDate')), 'ผู้มอบอำนาจช่วง' if is_sub else 'บริษัท')
     elif g('periodFrom') or g('periodTo'):
-        period = 'หนังสือมอบอำนาจฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s ถึงวันที่ %s' % (_esc(g('periodFrom') or g('docDate')), _esc(g('periodTo')) or '..................')
+        period = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s ถึงวันที่ %s' % (lb, _esc(g('periodFrom') or g('docDate')), _esc(g('periodTo')) or '..................')
     else:
-        period = 'หนังสือมอบอำนาจฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ลงนามในหนังสือฉบับนี้'
+        period = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ลงนามในหนังสือฉบับนี้' % lb
+    if is_sub:
+        period += ' ทั้งนี้ ไม่เกินระยะเวลาและขอบเขตแห่งหนังสือมอบอำนาจที่อ้างถึงข้างต้น'
 
     cl_html = ['<p class="cl"><b>ข้อ %d.</b> %s</p>' % (i + 1, _esc(c)) for i, c in enumerate(clauses)]
-    seal = SEAL_HTML
-    sk = g('stampKey') or None
+    seal = '' if is_sub else SEAL_HTML     # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
+    sk = None if is_sub else (g('stampKey') or None)
     if sk:
         ok, err = validate_stamp_key(sk)
         uri = _img_to_base64_uri(get_stamp_path(sk) or '') if ok else ''
@@ -115,17 +127,17 @@ def _build_poa_html(d):
             logger.warning('poa stamp_key: %s', err)
     duty = g('stampDuty')
     duty_html = ('<div class="duty">ปิดอากรแสตมป์<br>%s บาท</div>' % _esc(duty)) if duty else ''
-    sig = _sign_table([('กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n) for n in grantors], [('ผู้รับมอบอำนาจ', x.get('name', '')) for x in grantees],
+    sig = _sign_table([('ผู้มอบอำนาจช่วง' if is_sub else 'กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n) for n in grantors], [('ผู้รับมอบอำนาจ' + lb, x.get('name', '')) for x in grantees],
                       [('พยาน', witnesses[0]), ('พยาน', witnesses[1])], seal + duty_html)
 
     body = ('<div class="poa-at">ทำที่ %s<br>วันที่ %s</div>' % (_esc(g('writtenAt') or co), _esc(g('docDate')) or '..................')
             + '<p>%s</p>' % intro
             + '\n'.join(cl_html)
             + '<div class="tail">'
-            + '<p>บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น</p>'
-            + '<p>%s จึงได้ลงลายมือชื่อและประทับตราสำคัญไว้เป็นหลักฐาน</p>' % period
+            + '<p>บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจ%sได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น</p>' % (lb, lb)
+            + '<p>%s จึงได้ลงลายมือชื่อ%sไว้เป็นหลักฐาน</p>' % (period, '' if is_sub else 'และประทับตราสำคัญ')
             + sig + '</div>')
-    return document('หนังสือมอบอำนาจ', body, g('docNumber')).replace('</style></head>', _EXTRA_CSS + '</style></head>', 1)
+    return document('หนังสือมอบอำนาจ' + lb, body, g('docNumber')).replace('</style></head>', _EXTRA_CSS + '</style></head>', 1)
 
 
 def register_power_of_attorney_routes(app):
@@ -141,12 +153,15 @@ def register_power_of_attorney_routes(app):
                 return jsonify({'success': False, 'message': 'No JSON body'}), 400
             if not (data.get('grantors') and data.get('grantees') and data.get('clauses')):
                 return jsonify({'success': False, 'message': 'ข้อมูลผู้มอบ / ผู้รับ / ข้ออำนาจไม่ครบ'}), 400
+            if data.get('kind') == 'sub' and not (isinstance(data.get('sub'), dict) and data['sub'].get('docNumber') and data['sub'].get('docDate')):
+                return jsonify({'success': False, 'message': 'มอบอำนาจช่วงต้องมีเลขที่และวันที่ของหนังสือมอบอำนาจเดิม'}), 400
             pdf_bytes = merge_multi_page(html_to_pdf(_build_poa_html(data)), data.get('entityKey', ''))
             pages = len(PdfReader(BytesIO(pdf_bytes)).pages)
             name = str((data.get('grantees') or [{}])[0].get('name', '') or 'poa')[:30]
             safe = ''.join(ch for ch in name if ch.isalnum() or ch in '_- ' or '฀' <= ch <= '๿').strip() or 'poa'
             return jsonify({'success': True, 'pdfBase64': base64.b64encode(pdf_bytes).decode('utf-8'),
-                            'fileName': 'หนังสือมอบอำนาจ_%s.pdf' % safe, 'pages': pages})
+                            'fileName': 'หนังสือมอบอำนาจ%s_%s.pdf' % ('ช่วง' if data.get('kind') == 'sub' else '', safe), 'pages': pages,
+                            'kind': 'sub' if data.get('kind') == 'sub' else 'general'})
         except Exception as e:
             logger.error('generate_power_of_attorney error: %s', e)
             from app import _safe_error
