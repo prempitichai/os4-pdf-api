@@ -134,10 +134,30 @@ def _css(doc_number):
     table.vt { page-break-inside: avoid; }
     .pg { page-break-before: always; }
     .wn th, .wn td { border-color: #888; font-size: %(small2)spt; padding: 0.6mm 1.6mm; }
-    .sig { margin-top: 12mm; page-break-inside: avoid; }
-    .sig div { text-align: center; margin: 7mm 0 0 45%%; }
+    .sig { margin-top: 14mm; page-break-inside: avoid; }
+    .sig div { text-align: center; margin: 16mm 0 0 45%%; position: relative; }
+    .sig img.sgi { display: block; height: 17mm; max-width: 60mm; margin: -15mm auto -2mm; }
+    .sig img.stp { position: absolute; left: -38mm; top: -14mm; width: 34mm; opacity: .92; }
     """ % {'head': page_head_css(doc_number), 'small': SMALL_PT, 'pt': BODY_PT, 'title': TITLE_PT, 'lh': lh,
            'small2': round(BODY_PT - 2, 2), 'justify': justify_css('.jt')}
+
+
+def _img_uri(path):
+    with open(path, 'rb') as f:
+        return 'data:image/png;base64,' + base64.b64encode(f.read()).decode('ascii')
+
+
+def _sign_images(body):
+    """ลายเซ็น / ตราที่ GAS ตรวจสิทธิ์แล้ว (<i data-sig-ok> / <i data-stamp-ok>) → รูปจากทะเบียนในบริการนี้ ; ไม่มีไฟล์ = ตัดทิ้ง
+    (ตัวแทนแบบยังไม่ตรวจ <i data-sig> / <i data-stamp> ไม่ถูกใส่รูป)"""
+    from signature_stamp import get_signature_path, get_stamp_path
+
+    def put(m):
+        kind, key = m.group(1), m.group(2)
+        p = get_signature_path(key) if kind == 'sig' else get_stamp_path(key)
+        return '<img class="%s" src="%s">' % ('sgi' if kind == 'sig' else 'stp', _img_uri(p)) if p else ''
+    body = re.sub(r'<i data-(sig|stamp)-ok="([a-z0-9_]{1,40})"></i>', put, body)
+    return re.sub(r'<i data-(?:sig|stamp)(?:-ok)?="[^"]*"></i>', '', body)
 
 
 def build_minutes_html(html, doc_number=''):
@@ -148,6 +168,7 @@ def build_minutes_html(html, doc_number=''):
     body = re.sub(r'<(?:link|iframe|object|embed|base|meta)\b[^>]*>', '', body, flags=re.I)
     body = re.sub(r'<img\b(?![^>]*\ssrc="data:)[^>]*>', '', body, flags=re.I)
     body = re.sub(r'\sstyle="[^"]*"', '', body)            # ระยะ / ขนาดของหน้าพิมพ์ใน GAS ไม่ใช้ — ใช้ CSS ชุดนี้
+    body = _sign_images(body)
     body = _thead(smart_breaks(body))
     body = _JT.sub(lambda x: x.group(1) + justify_html(x.group(2)) + x.group(3), body)
     return ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>%s</style></head><body>%s</body></html>'

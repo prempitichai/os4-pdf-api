@@ -514,10 +514,19 @@ def build_css(fonts=None, doc_number=''):
 # HTML → PDF (WeasyPrint)
 # ══════════════════════════════════════════════════════════════════════
 
+_SARA_AM = re.compile('([\u0E48-\u0E4B]?)\u0E33')
+
+
+def split_sara_am(html):
+    """"ำ" → นิคหิต + "า" (นิคหิตก่อนวรรณยุกต์ แบบที่ตัวจัดรูปอักษรไทยทำเอง) — ภาพเหมือนเดิม
+    เดิมฟอนต์แยก "ำ" เป็นรูปนิคหิต + รูป "า" แล้วชั้นข้อความของ PDF ผูกรูป "า" กับ "ำ" → ค้น / คัดลอกได้ "นำย" "จĞำกัด" """
+    return _SARA_AM.sub('\u0E4D\\1\u0E32', html)
+
+
 def html_to_pdf(html):
     """แปลง HTML string → PDF bytes ด้วย WeasyPrint"""
     from weasyprint import HTML
-    return HTML(string=tight_titles(html)).write_pdf()   # ข้อความนอกย่อหน้าที่จัดชิดขอบ (ตาราง / ช่องลงนาม) — คำนำหน้าติดชื่อ
+    return HTML(string=split_sara_am(tight_titles(html))).write_pdf()   # ข้อความนอกย่อหน้าที่จัดชิดขอบ (ตาราง / ช่องลงนาม) — คำนำหน้าติดชื่อ
 
 
 def build_html(css, body_html):
