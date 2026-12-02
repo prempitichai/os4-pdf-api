@@ -23,12 +23,10 @@ from template_utils import (
 
 # ★ v4 — import signature/stamp helper
 from signature_stamp import (
+    seal_html,
     build_sig_closing_with_image,
     validate_signature_key,
     validate_stamp_key,
-    get_stamp_path,
-    _img_to_base64_uri,
-    STAMPS,
 )
 
 logger = logging.getLogger(__name__)
@@ -199,12 +197,7 @@ def generate_bg_poa():
         if not stamp_ok:
             logger.warning(f'bg_poa stamp_key error: {stamp_err}')
             stamp_key = None
-        stamp_html = ''
-        if stamp_key:
-            uri = _img_to_base64_uri(get_stamp_path(stamp_key) or '')
-            if uri:
-                w_mm = min(int(STAMPS.get(stamp_key, {}).get('width_mm', 60)), 55)
-                stamp_html = f'<img src="{uri}" style="width:{w_mm}mm; height:auto" alt="company stamp"/>'
+        stamp_html = seal_html(stamp_key)   # ตรา (ขนาดมาตรฐานเดียวทั้งระบบ — เดิมจำกัด 55 มม.) หรือวงกลม "ประทับตราบริษัท" แบบหนังสือมอบอำนาจ
 
         addr_part = f'ที่อยู่ {_name(grantee.get("address", "") or "")} ' if ge_addr else ''
         ent_p   = _name((entity.get('name') or company_name(entity_key)))

@@ -153,6 +153,38 @@ def _img_to_base64_uri(path):
 # [MAIN HELPER] build_sig_closing_with_image (v6)
 # ═══════════════════════════════════════════════════════════════
 
+# ═══════════════════════════════════════════════════════════════
+# [STANDARD] รูปลายเซ็น / ตราประทับ — ชุดเดียวทั้งระบบ (แบบหนังสือขอถอนหลักประกัน) [2026-12-02 ผู้ใช้สั่ง]
+#   ลายเซ็น: กว้างตามทะเบียน (55 มม.) ปลายทับเส้นลงชื่อ ; ตรา: กว้างตามทะเบียน (70 มม.)
+#   ที่ประทับตรา: มีตรา = รูปตรา ; ไม่มี = วงกลมเส้นประ "ประทับตราบริษัท" (แบบหนังสือมอบอำนาจ)
+# ═══════════════════════════════════════════════════════════════
+SEAL_PLACEHOLDER_HTML = ('<div class="seal" style="width:30mm; height:30mm; border:0.8pt dashed #888; border-radius:50%; display:flex; align-items:center; '
+                         'justify-content:center; text-align:center; color:#888; font-size:12pt; line-height:1.2; margin:0 auto;">ประทับตรา<br>บริษัท</div>')   # ใช้ได้ทุกแบบเอกสาร (ไม่พึ่ง CSS ของแต่ละแบบ)
+
+
+def signature_img_html(key):
+    p = get_signature_path(key) if key else None
+    if not p:
+        return ''
+    w = SIGNATURES.get(key, {}).get('width_mm', 55)
+    return ('<img class="sig-img" src="%s" style="width:%smm; height:auto; opacity:1.0; display:block; margin:0 auto -15mm auto;" alt="signature"/>'
+            % (_img_to_base64_uri(p), w))
+
+
+def stamp_img_html(key):
+    p = get_stamp_path(key) if key else None
+    if not p:
+        return ''
+    w = STAMPS.get(key, {}).get('width_mm', 70)
+    return ('<img class="stamp-img" src="%s" style="width:%smm; height:auto; opacity:1.0; display:inline-block;" alt="company stamp"/>'
+            % (_img_to_base64_uri(p), w))
+
+
+def seal_html(stamp_key=None, placeholder=True):
+    """ที่ประทับตราบริษัท: รูปตรา (ถ้ามี) หรือวงกลมเส้นประ"""
+    return stamp_img_html(stamp_key) or (SEAL_PLACEHOLDER_HTML if placeholder else '')
+
+
 def build_sig_closing_with_image(signer, position='',
                                   signature_key=None, stamp_key=None):
     """
@@ -200,24 +232,11 @@ def build_sig_closing_with_image(signer, position='',
     stamp_w = stamp_meta.get('width_mm', 70)
 
     # ─── Build image HTML ───
-    stamp_img_html = ''
-    if stamp_uri:
-        stamp_img_html = (
-            f'<img src="{stamp_uri}" '
-            f'style="width:{stamp_w}mm; height:auto; opacity:1.0; display:inline-block;" '
-            f'alt="company stamp"/>'
-        )
+    stamp_img = stamp_img_html(stamp_key) if stamp_uri else ''
 
     # ลายเซ็นทับเส้นใต้ชื่อ — ใช้ margin-bottom negative (v6: -15mm)
     # ลดจาก v5-final2 (-26mm) เพราะลายเซ็นหลุดลงใต้เส้น → ต้องการแค่ปลายทับเส้น
-    sig_img_html = ''
-    if sig_uri:
-        sig_img_html = (
-            f'<img src="{sig_uri}" '
-            f'style="width:{sig_w}mm; height:auto; opacity:1.0; '
-            f'display:block; margin:0 auto -15mm auto;" '
-            f'alt="signature"/>'
-        )
+    sig_img = signature_img_html(signature_key) if sig_uri else ''
 
     # ─── Assemble HTML ───
     # [v6 Design]
@@ -238,11 +257,11 @@ def build_sig_closing_with_image(signer, position='',
     <tr>
       <td style="width:50%; vertical-align:middle; text-align:center;
                  padding:8mm 0 0 0;">
-        {stamp_img_html}
+        {stamp_img}
       </td>
       <td style="width:50%; vertical-align:bottom; text-align:center;
                  padding:0;">
-        {sig_img_html}
+        {sig_img}
         <div style="border-top:1px solid #000; padding-top:1mm;
                     margin:0 auto; min-width:75mm; display:inline-block;">
           <div style="font-weight:bold;">({signer})</div>

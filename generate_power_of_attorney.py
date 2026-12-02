@@ -20,8 +20,8 @@ from io import BytesIO
 from flask import request, jsonify
 from pypdf import PdfReader
 from template_utils import html_to_pdf
-from hr_doc_layout import esc as _esc, document, merge_multi_page, nowrap, SEAL_HTML
-from signature_stamp import validate_stamp_key, get_stamp_path, _img_to_base64_uri
+from hr_doc_layout import esc as _esc, document, merge_multi_page, nowrap
+from signature_stamp import validate_stamp_key, validate_signature_key, seal_html, signature_img_html
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +49,11 @@ def _join(names, word):
 def _cell(c, colspan=1):
     if not c:
         return '<td%s></td>' % (' colspan="2"' if colspan == 2 else '')
-    role, name = c
+    role, name = c[0], c[1]
+    sig = c[2] if len(c) > 2 else ''   # รูปลายเซ็น (มาตรฐานเดียวกับหนังสือขอถอนหลักประกัน) — ปลายทับเส้นลงชื่อ
     nm = '<div class="sg-name">(%s)</div>' % (_esc(name) if str(name or '').strip() else '<span class="bl"></span>')
-    return ('<td%s><div class="sg"><div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>%s<div class="sg-role">%s</div></div></td>'
-            % (' colspan="2"' if colspan == 2 else '', nm, _esc(role)))
+    return ('<td%s><div class="sg">%s<div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>%s<div class="sg-role">%s</div></div></td>'
+            % (' colspan="2"' if colspan == 2 else '', sig, nm, _esc(role)))
 
 
 def _sign_table(grantors, grantees, witnesses, seal_html):
@@ -116,18 +117,18 @@ def _build_poa_html(d):
         period += ' ทั้งนี้ ไม่เกินระยะเวลาและขอบเขตแห่งหนังสือมอบอำนาจที่อ้างถึงข้างต้น'
 
     cl_html = ['<p class="cl"><b>ข้อ %d.</b> %s</p>' % (i + 1, _esc(c)) for i, c in enumerate(clauses)]
-    seal = '' if is_sub else SEAL_HTML     # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
-    sk = None if is_sub else (g('stampKey') or None)
+    sk = None if is_sub else (g('stampKey') or None)   # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
     if sk:
         ok, err = validate_stamp_key(sk)
-        uri = _img_to_base64_uri(get_stamp_path(sk) or '') if ok else ''
-        if uri:
-            seal = '<div class="seal" style="border:none"><img src="%s" style="width:30mm;height:auto" alt="company stamp"/></div>' % uri
-        else:
+        if not ok:
             logger.warning('poa stamp_key: %s', err)
+            sk = None
+    seal = '' if is_sub else seal_html(sk)   # ตรา (มาตรฐานเดียวทั้งระบบ) หรือวงกลม "ประทับตราบริษัท"
+    sgk = g('signatureKey') or None            # GAS ตรวจแล้วว่าผู้มอบอำนาจคนแรกเป็นเจ้าของลายเซ็น และผู้สร้างเป็น Admin
+    sig_first = signature_img_html(sgk) if sgk and validate_signature_key(sgk)[0] else ''
     duty = g('stampDuty')
     duty_html = ('<div class="duty">ปิดอากรแสตมป์<br>%s บาท</div>' % _esc(duty)) if duty else ''
-    sig = _sign_table([('ผู้มอบอำนาจช่วง' if is_sub else 'กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n) for n in grantors], [('ผู้รับมอบอำนาจ' + lb, x.get('name', '')) for x in grantees],
+    sig = _sign_table([('ผู้มอบอำนาจช่วง' if is_sub else 'กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n, sig_first if i == 0 else '') for i, n in enumerate(grantors)], [('ผู้รับมอบอำนาจ' + lb, x.get('name', '')) for x in grantees],
                       [('พยาน', witnesses[0]), ('พยาน', witnesses[1])], seal + duty_html)
 
     body = ('<div class="poa-at">ทำที่ %s<br>วันที่ %s</div>' % (_esc(g('writtenAt') or co), _esc(g('docDate')) or '..................')

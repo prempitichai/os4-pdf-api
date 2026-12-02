@@ -135,28 +135,26 @@ def _css(doc_number):
     .pg { page-break-before: always; }
     .wn th, .wn td { border-color: #888; font-size: %(small2)spt; padding: 0.6mm 1.6mm; }
     .sig { margin-top: 14mm; page-break-inside: avoid; }
-    .sig div { text-align: center; margin: 16mm 0 0 45%%; position: relative; }
-    .sig img.sgi { display: block; height: 17mm; max-width: 60mm; margin: -15mm auto -2mm; }
-    .sig img.stp { position: absolute; left: -38mm; top: -14mm; width: 34mm; opacity: .92; }
+    .sig > div { text-align: center; margin: 16mm 0 0 45%%; position: relative; }
+    .sig .seal-at { position: absolute; right: 100%%; top: -6mm; margin-right: 4mm; }
+    .seal { width: 30mm; height: 30mm; border: 0.8pt dashed #888; border-radius: 50%%; display: flex; align-items: center;
+            justify-content: center; text-align: center; color: #888; font-size: %(small)spt; line-height: 1.2; }
     """ % {'head': page_head_css(doc_number), 'small': SMALL_PT, 'pt': BODY_PT, 'title': TITLE_PT, 'lh': lh,
            'small2': round(BODY_PT - 2, 2), 'justify': justify_css('.jt')}
-
-
-def _img_uri(path):
-    with open(path, 'rb') as f:
-        return 'data:image/png;base64,' + base64.b64encode(f.read()).decode('ascii')
 
 
 def _sign_images(body):
     """ลายเซ็น / ตราที่ GAS ตรวจสิทธิ์แล้ว (<i data-sig-ok> / <i data-stamp-ok>) → รูปจากทะเบียนในบริการนี้ ; ไม่มีไฟล์ = ตัดทิ้ง
     (ตัวแทนแบบยังไม่ตรวจ <i data-sig> / <i data-stamp> ไม่ถูกใส่รูป)"""
-    from signature_stamp import get_signature_path, get_stamp_path
+    from signature_stamp import signature_img_html, seal_html
 
     def put(m):
         kind, key = m.group(1), m.group(2)
-        p = get_signature_path(key) if kind == 'sig' else get_stamp_path(key)
-        return '<img class="%s" src="%s">' % ('sgi' if kind == 'sig' else 'stp', _img_uri(p)) if p else ''
+        if kind == 'sig':
+            return signature_img_html(key)
+        return '<span class="seal-at">%s</span>' % seal_html(key)
     body = re.sub(r'<i data-(sig|stamp)-ok="([a-z0-9_]{1,40})"></i>', put, body)
+    body = body.replace('<i data-seal></i>', '<span class="seal-at">%s</span>' % seal_html(None))   # ที่ประทับตรา (แบบหนังสือมอบอำนาจ)
     return re.sub(r'<i data-(?:sig|stamp)(?:-ok)?="[^"]*"></i>', '', body)
 
 
