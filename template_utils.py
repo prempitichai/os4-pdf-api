@@ -264,6 +264,34 @@ def tight_titles(text):
     return _TIGHT_TITLE.sub(r'\1', str(text or ''))
 
 
+_PARA_C3 = re.compile(r'^(\d{1,2}\.\d{1,2}\.\d{1,2})\.?\s+(\S.*)$')
+_PARA_C2 = re.compile(r'^(\d{1,2}\.\d{1,2})\.?\s+(\S.*)$')
+_PARA_C1 = re.compile(r'^(\d{1,2})\.\s*(\S.*)$')
+_PARA_IT = re.compile(r'^(\(\d{1,2}\)|\([ก-ฮ]\)|[ก-ฮ]\.|[a-z]\))\s+(\S.*)$')
+
+
+def para_kind(line, nxt=None):
+    """ชนิดของบรรทัดเนื้อหา → (คลาส, เลขข้อ, ข้อความ) — กติกาเดียวกับ GAS _docLineKind_ (webapp.js)
+    h = หัวข้อ "3. คำนิยาม" · c1 / c2 / c3 = ข้อ / ข้อย่อย · it = รายการ (1) ก. · '' = ย่อหน้าธรรมดา
+    nxt = บรรทัดถัดไป ('' = ท้ายเนื้อหา) — หัวข้อต้องมีเนื้อหาตามมา (ไม่ใช่ข้อ "2. …" ถัดไปทันที)"""
+    t = (line or '').strip()
+    for cls, rx in (('c3', _PARA_C3), ('c2', _PARA_C2)):
+        m = rx.match(t)
+        if m:
+            return cls, m.group(1), m.group(2)
+    m = _PARA_C1.match(t)
+    if m:
+        rest = m.group(2)
+        nx = None if nxt is None else nxt.strip()
+        head = (len(rest) <= 60 and not re.search(r'\d', rest) and not re.search(r'[.,;:)\]"”]$|หมายถึง', rest)
+                and (nx is None or (nx != '' and not re.match(r'^\d{1,2}\.(?!\d)', nx))))
+        return ('h' if head else 'c1'), m.group(1) + '.', rest
+    m = _PARA_IT.match(t)
+    if m:
+        return 'it', m.group(1), m.group(2)
+    return '', '', t
+
+
 def justify_css(selectors):
     """CSS ของบล็อกที่จัดชิดขอบสองด้าน — selectors เช่น '.para' หรือ 'p, .cl, .sub'"""
     if not JUSTIFY:
@@ -442,6 +470,12 @@ def build_css(fonts=None, doc_number=''):
         orphans: 2; widows: 2;
     }}
     .subject-line + .para {{ margin-top: 4mm; }}
+    /* เนื้อหาที่มีเลขข้อ (para_kind): หัวข้อตัวหนา · ข้อ / ข้อย่อย / รายการ = เลขแขวน ไม่เยื้องบรรทัดแรก */
+    .para.h  {{ text-indent: 0; font-weight: bold; margin-top: 4mm; margin-bottom: 1.5mm; page-break-after: avoid; }}
+    .para.c1 {{ text-indent: -9mm;  padding-left: 9mm; }}
+    .para.c2 {{ text-indent: -11mm; padding-left: 19mm; }}
+    .para.c3 {{ text-indent: -13mm; padding-left: 31mm; }}
+    .para.it {{ text-indent: -8mm;  padding-left: 27mm; }}
     {justify_css('.para')}
     .keep-tail {{ page-break-inside: avoid; }}
     /* ── ลายเซ็น (ขอถอน — ขวา) ── */

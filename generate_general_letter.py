@@ -49,7 +49,7 @@ from datetime import datetime
 from flask import request, jsonify
 from template_utils import (
     merge_on_template, html_to_pdf, build_css, build_html,
-    fmt, fmt_date_th, sig_closing, justify_html,
+    fmt, fmt_date_th, sig_closing, justify_html, para_kind,
     company_name,
 )
 
@@ -213,7 +213,13 @@ def _build_general_letter_html(data):
         paras = ['(กรุณาระบุเนื้อหา)']
 
     # จัดชิดขอบสองด้านแบบกระจายที่รอยต่อคำไทย (ดู template_utils.justify_html)
-    para_html = [f'  <p class="para">{justify_html(_esc(p))}</p>' for p in paras]
+    # เลขข้อ / หัวข้อ: จัดเป็นระบบเดียวกับเอกสารนโยบาย (para_kind) — ย่อหน้าธรรมดาเยื้องบรรทัดแรกตามเดิม
+    def _para(i, p):
+        cls, num, rest = para_kind(p, paras[i + 1] if i + 1 < len(paras) else '')
+        if not cls:
+            return f'  <p class="para">{justify_html(_esc(p))}</p>'
+        return f'  <p class="para {cls}">{_esc(num)}&nbsp; {justify_html(_esc(rest))}</p>'
+    para_html = [_para(i, p) for i, p in enumerate(paras)]
     body_html = '\n'.join(para_html)
 
     # ─────────────────────────────────────────────────────────────────

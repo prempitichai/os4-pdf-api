@@ -121,6 +121,12 @@ def _css(doc_number):
     .c { text-align: center; } .b, .b td { font-weight: bold; } .n { text-align: right; white-space: nowrap; }
     .ind { text-indent: 10mm; }
     .jt { margin: 0 0 1.2mm; orphans: 2; widows: 2; }
+    /* ข้อความธรรมดาที่มีเลขข้อ (GAS _docLineKind_): ข้อ / ข้อย่อย / รายการ = เลขแขวน ; .gap = บรรทัดว่างในต้นฉบับ */
+    .c1 { margin-top: 1.6mm; padding-left: 9mm; text-indent: -9mm; }
+    .c2 { padding-left: 19mm; text-indent: -11mm; }
+    .c3 { padding-left: 31mm; text-indent: -13mm; }
+    .it { padding-left: 27mm; text-indent: -8mm; }
+    .gap { height: 2mm; }
     %(justify)s
     .nw { white-space: nowrap; }
     .draft { color: #b91c1c; text-align: center; font-weight: bold; margin: 0 0 2mm; }
