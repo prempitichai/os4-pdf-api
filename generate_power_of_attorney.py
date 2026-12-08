@@ -52,7 +52,7 @@ _EXTRA_CSS = """
   .cl-tab td { padding: 0 2mm 0 0; vertical-align: top; text-indent: 0; }
   .cl-tab td.amt { text-align: right; padding-right: 1.5mm; }
   .cl-it    { padding-left: 7mm; text-indent: -7mm; margin: 0 0 1mm; }
-  .duty-side { float: left; margin: 1mm -30mm 0 0; }
+  .duty-side { position: absolute; margin: 0; }   /* ข้างช่องลงนามผู้มอบ ไม่กินที่ในแนวตั้ง (float ถูกวางเหนือช่องลงนาม) */
 """
 
 
@@ -188,7 +188,7 @@ def _build_poa_html(d, fit=False):
     sig_first = signature_img_html(sgk) if sgk and validate_signature_key(sgk)[0] else ''
     duty = g('stampDuty')
     duty_html = ('<div class="duty">ปิดอากรแสตมป์<br>%s บาท</div>' % _esc(duty)) if duty else ''
-    side = duty_html.replace('class="duty"', 'class="duty duty-side"', 1) if (duty_html and not seal) else ''   # ไม่มีตรา: อากรอยู่ข้างช่องผู้มอบ (ไม่เสียทั้งแถว)
+    side = duty_html.replace('class="duty"', 'class="duty duty-side"', 1) if (duty_html and not seal and len(grantors) == 1) else ''   # ไม่มีตรา + ผู้มอบคนเดียว (ช่องกลาง เหลือที่ซ้าย): อากรอยู่ข้างช่องผู้มอบ ไม่เสียทั้งแถว ; สองคน = แถวของตัวเอง (กันทับช่องลงชื่อ)
     sig = _sign_table([('ผู้มอบอำนาจช่วง' if is_sub else 'กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n, sig_first if i == 0 else '', side if i == 0 else '') for i, n in enumerate(grantors)], [('ผู้รับมอบอำนาจ' + lb, x.get('name', '')) for x in grantees],
                       [('พยาน', witnesses[0]), ('พยาน', witnesses[1])], '' if side else seal + duty_html)
 
