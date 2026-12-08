@@ -26,6 +26,16 @@ from signature_stamp import validate_stamp_key, validate_signature_key, seal_htm
 
 logger = logging.getLogger(__name__)
 
+# แบบกระชับ: ใช้เมื่อแบบปกติเกิน 1 หน้า (บริการลองสร้างให้อัตโนมัติ — ไม่ย่อตัวอักษร ลดเฉพาะระยะห่าง)
+_FIT_CSS = """
+  .band     { margin-bottom: 3mm; }
+  .poa-at   { margin-bottom: 2mm; }
+  .cl-it    { margin-bottom: 0; }
+  .cl-tab   { margin-bottom: 1mm; }
+  table.sign { margin-top: 4mm; }
+  table.sign tr:not(.poa-seal-row) > td { padding-top: 7.5mm; }   /* ยังเว้นที่ลงลายมือชื่อพอ (ปกติ 9.5mm) */
+"""
+
 _EXTRA_CSS = """
   .poa-at   { text-align: right; margin: 0 0 4mm; line-height: 1.6; }
   .cl       { page-break-inside: avoid; orphans: 3; widows: 3; }
@@ -118,7 +128,7 @@ def _sign_table(grantors, grantees, witnesses, seal_html):
     return '<table class="sign">' + ''.join('<tr%s>%s</tr>' % (' class="poa-seal-row"' if (i == 0 and seal_html) else '', r) for i, r in enumerate(rows)) + '</table>'
 
 
-def _build_poa_html(d):
+def _build_poa_html(d, fit=False):
     g = lambda k: str(d.get(k, '') or '').strip()
     co = g('companyName')
     grantors = [str(x).strip() for x in (d.get('grantors') or []) if str(x).strip()]
@@ -164,6 +174,7 @@ def _build_poa_html(d):
         period += ' ทั้งนี้ ไม่เกินระยะเวลาและขอบเขตแห่งหนังสือมอบอำนาจที่อ้างถึงข้างต้น'
 
     no_period = bool(d.get('noPeriod'))   # ผู้ใช้เลือกไม่ใส่ระยะเวลา: ต่อ "จึงได้ลงลายมือชื่อ…" ท้ายย่อหน้าบรรดาการกระทำ
+    acts_p = 'บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจ%sได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น' % (lb, lb)
     sign = 'จึงได้ลงลายมือชื่อ%sไว้เป็นหลักฐาน' % ('' if is_sub else 'และประทับตราสำคัญ')
     cl_html = [_clause_html(i, c, len(clauses) == 1) for i, c in enumerate(clauses)]
     sk = None if is_sub else (g('stampKey') or None)   # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
@@ -184,11 +195,11 @@ def _build_poa_html(d):
     body = ('<div class="poa-at">ทำที่ %s<br>วันที่ %s</div>' % (_esc(g('writtenAt') or co), _esc(g('docDate')) or '..................')
             + '<p>%s</p>' % intro
             + '\n'.join(cl_html)
-            + '<div class="tail">'
-            + '<p>บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจ%sได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น%s</p>' % (lb, lb, (' ' + sign) if no_period else '')
-            + ('' if no_period else '<p>%s %s</p>' % (period, sign))
+            # ย่อหน้าสุดท้าย + ช่องลงนามอยู่หน้าเดียวกัน (.tail) ; ย่อหน้าก่อนหน้าไหลอยู่หน้าเดิมได้ — ไม่ยกท้ายทั้งก้อนจนหน้าแรกว่างครึ่งหน้า
+            + ('' if no_period else '<p>%s</p>' % acts_p)
+            + '<div class="tail"><p>%s</p>' % (acts_p + ' ' + sign if no_period else period + ' ' + sign)
             + sig + '</div>')
-    return document('หนังสือมอบอำนาจ' + lb, body, g('docNumber')).replace('</style></head>', _EXTRA_CSS + '</style></head>', 1)
+    return document('หนังสือมอบอำนาจ' + lb, body, g('docNumber'), compact=fit).replace('</style></head>', _EXTRA_CSS + (_FIT_CSS if fit else '') + '</style></head>', 1)
 
 
 def register_power_of_attorney_routes(app):
@@ -206,8 +217,14 @@ def register_power_of_attorney_routes(app):
                 return jsonify({'success': False, 'message': 'ข้อมูลผู้มอบ / ผู้รับ / ข้ออำนาจไม่ครบ'}), 400
             if data.get('kind') == 'sub' and not (isinstance(data.get('sub'), dict) and data['sub'].get('docNumber') and data['sub'].get('docDate')):
                 return jsonify({'success': False, 'message': 'มอบอำนาจช่วงต้องมีเลขที่และวันที่ของหนังสือมอบอำนาจเดิม'}), 400
-            pdf_bytes = merge_multi_page(html_to_pdf(_build_poa_html(data)), data.get('entityKey', ''))
-            pages = len(PdfReader(BytesIO(pdf_bytes)).pages)
+            raw = html_to_pdf(_build_poa_html(data))
+            pages = len(PdfReader(BytesIO(raw)).pages)
+            if pages > 1:   # เกิน 1 หน้า → ลองแบบกระชับ ใช้เมื่อได้หน้าน้อยลง
+                tight = html_to_pdf(_build_poa_html(data, fit=True))
+                tp = len(PdfReader(BytesIO(tight)).pages)
+                if tp < pages:
+                    raw, pages = tight, tp
+            pdf_bytes = merge_multi_page(raw, data.get('entityKey', ''))
             name = str((data.get('grantees') or [{}])[0].get('name', '') or 'poa')[:30]
             safe = ''.join(ch for ch in name if ch.isalnum() or ch in '_- ' or '฀' <= ch <= '๿').strip() or 'poa'
             return jsonify({'success': True, 'pdfBase64': base64.b64encode(pdf_bytes).decode('utf-8'),
