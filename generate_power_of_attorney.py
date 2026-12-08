@@ -46,6 +46,7 @@ _EXTRA_CSS = """
   .poa-seal .seal { margin: 0; }
   tr.poa-seal-row td { padding-top: 3mm; }
   .poa-seal .duty { margin: 0; }
+  .poa-seal .stamp-img { margin: -11mm 0 -3mm; }   /* รูปตรามีขอบใสบน ~13mm ล่าง ~4mm (70mm กว้าง) — ไม่ให้กินที่จนช่องลงนามล้นหน้า */
   .clear    { clear: both; }
   .cl-blk   { page-break-inside: avoid; }
   .cl-tab   { border-collapse: collapse; margin: 0 0 2mm; font-variant-numeric: tabular-nums; }
