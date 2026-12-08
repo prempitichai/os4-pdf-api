@@ -83,6 +83,8 @@ def build_css(doc_number='', compact=False, frame=None):
     %(justify)s
     .keep    { page-break-inside: avoid; }            /* ย่อหน้าท้าย + ช่องลงนาม อยู่หน้าเดียวกัน (ไม่มีหน้าลายเซ็นที่ไม่มีข้อความ) */
     p.flush  { text-indent: 0; }
+    p.li     { padding-left: 16mm; text-indent: -6mm; }   /* รายการ: เลขเริ่มตรงย่อหน้า บรรทัดต่อเยื้องตรงข้อความ (paragraphs) */
+    .pgap    { height: 2mm; }                          /* บรรทัดว่างในข้อความที่ผู้ใช้พิมพ์ */
     .sec     { font-weight: bold; text-decoration: underline; margin: 3mm 0 1.5mm; page-break-after: avoid; }
     .ul      { text-decoration: underline; }
 
@@ -145,11 +147,25 @@ def option(checked, text):
     return '<div class="opt">' + checkbox(checked) + esc(text) + '</div>'
 
 
+_LIST_RE = re.compile(r'^(?:\d{1,3}[.)]|\(\d{1,3}\)|[-•*]|[ก-ฮ][.)])\s+')
+
+
 def paragraphs(text, cls=''):
-    """ข้อความหลายบรรทัด → <p> ต่อบรรทัด (บรรทัดว่างถูกข้าม)"""
-    lines = [ln.strip() for ln in str(text or '').split('\n') if ln.strip()]
-    c = (' class="%s"' % cls) if cls else ''
-    return '\n'.join('<p%s>%s</p>' % (c, esc(ln)) for ln in lines)
+    """ข้อความหลายบรรทัด → <p> ต่อบรรทัด ; บรรทัดว่าง = เว้นระยะ (ติดกันหลายบรรทัดนับเป็นหนึ่ง · ต้น/ท้ายข้อความไม่นับ)
+    บรรทัดที่ขึ้นต้นด้วย 1. / (1) / ก. / - / • = รายการเลขแขวน (บรรทัดที่ตัดต่อเยื้องตรงข้อความ)
+    เดิมบรรทัดว่างถูกข้าม (ผู้ใช้เว้นย่อหน้าไว้แต่ PDF ชิดกัน) และรายการเยื้องแบบย่อหน้าธรรมดา"""
+    out, gap = [], False
+    for ln in str(text or '').split('\n'):
+        ln = ln.strip()
+        if not ln:
+            gap = bool(out)
+            continue
+        if gap:
+            out.append('<div class="pgap"></div>')
+            gap = False
+        c = ' '.join(x for x in (cls, 'li' if _LIST_RE.match(ln) else '') if x)
+        out.append('<p%s>%s</p>' % ((' class="%s"' % c) if c else '', esc(ln)))
+    return '\n'.join(out)
 
 
 def blank(value, width='30mm'):

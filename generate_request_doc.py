@@ -113,7 +113,7 @@ def _build_request_doc_html(data):
     company       = _esc(data.get('company', ''))
     contract_id   = _esc(data.get('contractId', ''))
     deadline      = _esc(data.get('deadline', ''))
-    additional    = _esc(data.get('additional', ''))
+    additional    = '<br>'.join(_esc(x.strip()) for x in str(data.get('additional') or '').strip().split('\n'))   # ขึ้นบรรทัดตามที่พิมพ์ (เดิมต่อกันเป็นบรรทัดเดียว)
     today         = _today_be()
     
     documents     = data.get('documents', [])
