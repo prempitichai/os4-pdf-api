@@ -163,6 +163,8 @@ def _build_poa_html(d):
     if is_sub:
         period += ' ทั้งนี้ ไม่เกินระยะเวลาและขอบเขตแห่งหนังสือมอบอำนาจที่อ้างถึงข้างต้น'
 
+    no_period = bool(d.get('noPeriod'))   # ผู้ใช้เลือกไม่ใส่ระยะเวลา: ต่อ "จึงได้ลงลายมือชื่อ…" ท้ายย่อหน้าบรรดาการกระทำ
+    sign = 'จึงได้ลงลายมือชื่อ%sไว้เป็นหลักฐาน' % ('' if is_sub else 'และประทับตราสำคัญ')
     cl_html = [_clause_html(i, c, len(clauses) == 1) for i, c in enumerate(clauses)]
     sk = None if is_sub else (g('stampKey') or None)   # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
     if sk:
@@ -183,8 +185,8 @@ def _build_poa_html(d):
             + '<p>%s</p>' % intro
             + '\n'.join(cl_html)
             + '<div class="tail">'
-            + '<p>บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจ%sได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น</p>' % (lb, lb)
-            + '<p>%s จึงได้ลงลายมือชื่อ%sไว้เป็นหลักฐาน</p>' % (period, '' if is_sub else 'และประทับตราสำคัญ')
+            + '<p>บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจ%sได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น%s</p>' % (lb, lb, (' ' + sign) if no_period else '')
+            + ('' if no_period else '<p>%s %s</p>' % (period, sign))
             + sig + '</div>')
     return document('หนังสือมอบอำนาจ' + lb, body, g('docNumber')).replace('</style></head>', _EXTRA_CSS + '</style></head>', 1)
 
