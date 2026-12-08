@@ -17,6 +17,7 @@ kind 'sub' (2026-12-01) = หนังสือมอบอำนาจช่ว
 import base64
 import logging
 from io import BytesIO
+import re
 from flask import request, jsonify
 from pypdf import PdfReader
 from template_utils import html_to_pdf
@@ -36,7 +37,52 @@ _EXTRA_CSS = """
   tr.poa-seal-row td { padding-top: 3mm; }
   .poa-seal .duty { margin: 0; }
   .clear    { clear: both; }
+  .cl-blk   { page-break-inside: avoid; }
+  .cl-tab   { border-collapse: collapse; margin: 0 0 2mm; font-variant-numeric: tabular-nums; }
+  .cl-tab td { padding: 0 2mm 0 0; vertical-align: top; text-indent: 0; }
+  .cl-tab td.amt { text-align: right; padding-right: 1.5mm; }
+  .cl-it    { padding-left: 7mm; text-indent: -7mm; margin: 0 0 1mm; }
+  .duty-side { float: left; margin: 1mm -30mm 0 0; }
 """
+
+
+_ITEM = re.compile(r'^(\d{1,2}\.|\(\d{1,2}\)|[ก-ฮ]\.)\s*(.+)$')
+_BG_ROW = re.compile(r'^(.*?)\s*มูลค่า\s*([\d,]+(?:\.\d+)?)\s*บาท\s*$')
+
+
+def _split_inline_list(text):
+    """"… ดังนี้ 1. ก 2. ข" ในบรรทัดเดียว (ข้อมูลเก่า — ระบบเคยรวมบรรทัด) → ['… ดังนี้', '1. ก', '2. ข'] ; ต้องเรียง 1, 2, … อย่างน้อย 2 รายการ"""
+    pos, k, start = [], 1, 0
+    while True:
+        m = re.compile(r'(?:^|\s)%d\.\s' % k).search(text, start)
+        if not m:
+            break
+        p = m.start() + (1 if text[m.start()].isspace() else 0)
+        pos.append(p)
+        start, k = p + 2, k + 1
+    if len(pos) < 2:
+        return [text]
+    cuts = pos + [len(text)]
+    head = text[:pos[0]].strip()
+    return ([head] if head else []) + [text[cuts[i]:cuts[i + 1]].strip() for i in range(len(pos))]
+
+
+def _clause_html(i, c, single):
+    """ข้ออำนาจ: บรรทัดแรก = ย่อหน้า ; บรรทัดถัดไป = รายการทีละบรรทัด (รายการ BG "… มูลค่า X บาท" ทุกบรรทัด → ตาราง ตัวเลขชิดขวาตรงกัน)
+       ข้อเดียว = ย่อหน้าธรรมดา ไม่มี "ข้อ 1." (ผู้ใช้ปรับแบบนี้ 2026-12-08)"""
+    lines = [x.strip() for x in str(c).split('\n') if x.strip()]
+    if len(lines) == 1:
+        lines = _split_inline_list(lines[0])
+    head, items = lines[0], lines[1:]
+    out = ('<p>%s</p>' % _esc(head)) if single else ('<p class="cl"><b>ข้อ %d.</b> %s</p>' % (i + 1, _esc(head)))
+    its = [_ITEM.match(x) for x in items]
+    rows = [m and _BG_ROW.match(m.group(2)) for m in its]
+    if items and all(rows):
+        out += '<table class="cl-tab">' + ''.join('<tr><td>%s</td><td>%s</td><td>มูลค่า</td><td class="amt">%s</td><td>บาท</td></tr>'
+                                                  % (_esc(m.group(1)), _esc(r.group(1)), _esc(r.group(2))) for m, r in zip(its, rows)) + '</table>'
+    else:
+        out += ''.join('<div class="cl-it">%s</div>' % _esc(x) for x in items)
+    return '<div class="cl-blk">%s</div>' % out
 
 
 def _join(names, word):
@@ -51,9 +97,10 @@ def _cell(c, colspan=1):
         return '<td%s></td>' % (' colspan="2"' if colspan == 2 else '')
     role, name = c[0], c[1]
     sig = c[2] if len(c) > 2 else ''   # รูปลายเซ็น (มาตรฐานเดียวกับหนังสือขอถอนหลักประกัน) — ปลายทับเส้นลงชื่อ
+    side = c[3] if len(c) > 3 else ''  # กล่องอากรชิดซ้ายของแถว (ไม่ดันช่องลงชื่อออกจากกลาง)
     nm = '<div class="sg-name">(%s)</div>' % (_esc(name) if str(name or '').strip() else '<span class="bl"></span>')
-    return ('<td%s><div class="sg">%s<div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>%s<div class="sg-role">%s</div></div></td>'
-            % (' colspan="2"' if colspan == 2 else '', sig, nm, _esc(role)))
+    return ('<td%s>%s<div class="sg">%s<div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>%s<div class="sg-role">%s</div></div></td>'
+            % (' colspan="2"' if colspan == 2 else '', side, sig, nm, _esc(role)))
 
 
 def _sign_table(grantors, grantees, witnesses, seal_html):
@@ -66,9 +113,9 @@ def _sign_table(grantors, grantees, witnesses, seal_html):
             pair = cells[i:i + 2]
             out.append(_cell(pair[0]) + _cell(pair[1]) if len(pair) == 2 else _cell(pair[0], 2))
         return out
-    rows = ['<td colspan="2"><div class="poa-seal">%s</div></td>' % seal_html]
+    rows = ['<td colspan="2"><div class="poa-seal">%s</div></td>' % seal_html] if seal_html else []
     rows += rows_of(grantors) + rows_of(grantees) + rows_of(witnesses)
-    return '<table class="sign">' + ''.join('<tr%s>%s</tr>' % (' class="poa-seal-row"' if i == 0 else '', r) for i, r in enumerate(rows)) + '</table>'
+    return '<table class="sign">' + ''.join('<tr%s>%s</tr>' % (' class="poa-seal-row"' if (i == 0 and seal_html) else '', r) for i, r in enumerate(rows)) + '</table>'
 
 
 def _build_poa_html(d):
@@ -116,7 +163,7 @@ def _build_poa_html(d):
     if is_sub:
         period += ' ทั้งนี้ ไม่เกินระยะเวลาและขอบเขตแห่งหนังสือมอบอำนาจที่อ้างถึงข้างต้น'
 
-    cl_html = ['<p class="cl"><b>ข้อ %d.</b> %s</p>' % (i + 1, _esc(c)) for i, c in enumerate(clauses)]
+    cl_html = [_clause_html(i, c, len(clauses) == 1) for i, c in enumerate(clauses)]
     sk = None if is_sub else (g('stampKey') or None)   # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
     if sk:
         ok, err = validate_stamp_key(sk)
@@ -128,8 +175,9 @@ def _build_poa_html(d):
     sig_first = signature_img_html(sgk) if sgk and validate_signature_key(sgk)[0] else ''
     duty = g('stampDuty')
     duty_html = ('<div class="duty">ปิดอากรแสตมป์<br>%s บาท</div>' % _esc(duty)) if duty else ''
-    sig = _sign_table([('ผู้มอบอำนาจช่วง' if is_sub else 'กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n, sig_first if i == 0 else '') for i, n in enumerate(grantors)], [('ผู้รับมอบอำนาจ' + lb, x.get('name', '')) for x in grantees],
-                      [('พยาน', witnesses[0]), ('พยาน', witnesses[1])], seal + duty_html)
+    side = duty_html.replace('class="duty"', 'class="duty duty-side"', 1) if (duty_html and not seal) else ''   # ไม่มีตรา: อากรอยู่ข้างช่องผู้มอบ (ไม่เสียทั้งแถว)
+    sig = _sign_table([('ผู้มอบอำนาจช่วง' if is_sub else 'กรรมการผู้มีอำนาจ (ผู้มอบอำนาจ)', n, sig_first if i == 0 else '', side if i == 0 else '') for i, n in enumerate(grantors)], [('ผู้รับมอบอำนาจ' + lb, x.get('name', '')) for x in grantees],
+                      [('พยาน', witnesses[0]), ('พยาน', witnesses[1])], '' if side else seal + duty_html)
 
     body = ('<div class="poa-at">ทำที่ %s<br>วันที่ %s</div>' % (_esc(g('writtenAt') or co), _esc(g('docDate')) or '..................')
             + '<p>%s</p>' % intro
