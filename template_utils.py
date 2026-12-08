@@ -470,6 +470,7 @@ def build_css(fonts=None, doc_number=''):
         orphans: 2; widows: 2;
     }}
     .subject-line + .para {{ margin-top: 4mm; }}
+    .gap {{ height: 4mm; }}
     /* เนื้อหาที่มีเลขข้อ (para_kind): หัวข้อตัวหนา · ข้อ / ข้อย่อย / รายการ = เลขแขวน ไม่เยื้องบรรทัดแรก */
     .para.h  {{ text-indent: 0; font-weight: bold; margin-top: 4mm; margin-bottom: 1.5mm; page-break-after: avoid; }}
     .para.c1 {{ text-indent: -9mm;  padding-left: 9mm; }}

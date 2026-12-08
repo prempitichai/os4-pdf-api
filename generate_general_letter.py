@@ -207,18 +207,24 @@ def _build_general_letter_html(data):
     # [S41 v3] body: รับได้ 3 ชื่อ — bodyParagraphs / letterBody / body
     # ─────────────────────────────────────────────────────────────────
     body_raw = str(_pick(data, 'bodyParagraphs', 'letterBody', 'body')).strip()
-    if body_raw:
-        paras = [p.strip() for p in body_raw.split('\n') if p.strip()]
-    else:
-        paras = ['(กรุณาระบุเนื้อหา)']
+    lines = [p.strip() for p in body_raw.split('\n')] if body_raw else ['(กรุณาระบุเนื้อหา)']
+    paras = [p for p in lines if p]
+    # บรรทัดว่างในเนื้อหา = เว้นระยะก่อนย่อหน้าถัดไป (เดิมถูกตัดทิ้ง — แบ่งช่วงไม่ได้) ; กติกาเดียวกับเอกสารนโยบาย
+    gap_before, seen = set(), 0
+    for p in lines:
+        if p:
+            seen += 1
+        elif seen:
+            gap_before.add(seen)
 
     # จัดชิดขอบสองด้านแบบกระจายที่รอยต่อคำไทย (ดู template_utils.justify_html)
     # เลขข้อ / หัวข้อ: จัดเป็นระบบเดียวกับเอกสารนโยบาย (para_kind) — ย่อหน้าธรรมดาเยื้องบรรทัดแรกตามเดิม
     def _para(i, p):
         cls, num, rest = para_kind(p, paras[i + 1] if i + 1 < len(paras) else '')
+        gap = '  <div class="gap"></div>\n' if i in gap_before else ''
         if not cls:
-            return f'  <p class="para">{justify_html(_esc(p))}</p>'
-        return f'  <p class="para {cls}">{_esc(num)}&nbsp; {justify_html(_esc(rest))}</p>'
+            return f'{gap}  <p class="para">{justify_html(_esc(p))}</p>'
+        return f'{gap}  <p class="para {cls}">{_esc(num)}&nbsp; {justify_html(_esc(rest))}</p>'
     para_html = [_para(i, p) for i, p in enumerate(paras)]
     body_html = '\n'.join(para_html)
 
