@@ -140,11 +140,12 @@ def _build_poa_html(d, fit=False):
     def person(x):
         s = _esc(x.get('name', ''))
         if str(x.get('idCard', '')).strip():
-            s += ' ผู้ถือบัตรประจำตัวประชาชนเลขที่ ' + _esc(x.get('idCard'))
+            s += ' ถือบัตรประจำตัวประชาชนเลขที่ ' + _esc(x.get('idCard'))
         if str(x.get('position', '')).strip():
             s += ' ตำแหน่ง ' + _esc(x.get('position'))
-        if str(x.get('address', '')).strip():
-            s += ' ที่อยู่ ' + _esc(x.get('address'))
+        a = str(x.get('address', '') or '').strip()
+        if a:   # "99/1 ถนน…" / "เลขที่ 99/1 …" → อยู่บ้านเลขที่ 99/1 … ; อื่น ๆ → อยู่ที่ …
+            s += (' อยู่บ้านเลขที่ ' + _esc(re.sub(r'^(?:บ้าน)?เลขที่\s*', '', a))) if re.match(r'^(?:(?:บ้าน)?เลขที่|\d)', a) else ' อยู่ที่ ' + _esc(a)
         return s
 
     # เลขบัตรผู้มอบ (ไม่บังคับ — หนังสือมอบอำนาจขอคืน BG ใช้) เรียงตามลำดับผู้มอบ
@@ -154,8 +155,12 @@ def _build_poa_html(d, fit=False):
     sep = d.get('granteeMode') == 'separate' and len(grantees) > 1
     to_txt = _join([person(x) for x in grantees], 'หรือ' if sep else 'และ') + (' คนใดคนหนึ่ง' if sep else (' ร่วมกัน' if len(grantees) > 1 else ''))
     addr = g('companyAddress')
-    intro = ('โดยหนังสือฉบับนี้ ข้าพเจ้า %s (&ldquo;บริษัท&rdquo;) โดย %s กรรมการผู้มีอำนาจลงนาม%s ขอมอบอำนาจให้ %s มีอำนาจในการกระทำหรือดำเนินการดังต่อไปนี้'
-             % (nowrap(_esc(co)), _join(gr_txt, g('grantorJoin') or 'และ'), (' สำนักงานใหญ่ตั้งอยู่' + ('' if addr.startswith('เลขที่') else 'เลขที่') + ' ' + nowrap(_esc(addr))) if addr else '', to_txt))
+    # แบบที่ผู้ใช้ให้ 2026-12-09 — คงคำว่า "บริษัท" ไว้ด้วย เพราะข้อในคลังเดิม / ชุดขอคืน BG ใช้คำนี้ ; คง "โดย … กรรมการผู้มีอำนาจลงนาม" (นิติบุคคลแสดงเจตนาผ่านกรรมการ)
+    intro = ('%s ซึ่งเป็นบริษัทที่จดทะเบียนตามกฎหมายไทย%s%s (ซึ่งต่อไปในหนังสือนี้เรียกว่า &ldquo;ผู้มอบอำนาจ&rdquo; หรือ &ldquo;บริษัท&rdquo;) โดย %s กรรมการผู้มีอำนาจลงนาม '
+             'ขอมอบอำนาจให้ %s (ซึ่งต่อไปในหนังสือนี้เรียกว่า &ldquo;ผู้รับมอบอำนาจ&rdquo;) เป็นผู้มีอำนาจกระทำการแทนผู้มอบอำนาจเพื่อประโยชน์ของผู้มอบอำนาจได้โดยสมบูรณ์ในกิจการดังต่อไปนี้'
+             % (nowrap(_esc(co)), (' ทะเบียนนิติบุคคลเลขที่ ' + nowrap(_esc(g('companyTaxId')))) if g('companyTaxId') else '',
+                (' มีสำนักงานใหญ่ตั้งอยู่' + ('' if addr.startswith('เลขที่') else 'เลขที่') + ' ' + nowrap(_esc(addr))) if addr else '',
+                _join(gr_txt, g('grantorJoin') or 'และ'), to_txt))
     is_sub = d.get('kind') == 'sub'
     lb = 'ช่วง' if is_sub else ''          # คำต่อท้าย: หนังสือมอบอำนาจ(ช่วง) / ผู้มอบอำนาจ(ช่วง) / ผู้รับมอบอำนาจ(ช่วง)
     if is_sub:
@@ -165,18 +170,36 @@ def _build_poa_html(d, fit=False):
                  'ขอมอบอำนาจช่วงให้ %s (&ldquo;ผู้รับมอบอำนาจช่วง&rdquo;) มีอำนาจในการกระทำหรือดำเนินการแทนภายในขอบเขตแห่งหนังสือมอบอำนาจดังกล่าว ดังต่อไปนี้'
                  % (_join(gr_txt, g('grantorJoin') or 'และ'), nowrap(_esc(co)), (' สำนักงานใหญ่ตั้งอยู่' + ('' if addr.startswith('เลขที่') else 'เลขที่') + ' ' + nowrap(_esc(addr))) if addr else '',
                     sg('docNumber'), sg('docDate'), (' ซึ่งลงนามโดย ' + sg('by') + ' กรรมการผู้มีอำนาจลงนาม') if sg('by') else '', to_txt))
-    if d.get('untilRevoked'):
-        period = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s จนกว่า%sจะเพิกถอนเป็นหนังสือ' % (lb, _esc(g('periodFrom') or g('docDate')), 'ผู้มอบอำนาจช่วง' if is_sub else 'บริษัท')
+    until = g('until') or ('revoked' if d.get('untilRevoked') else '')
+    since = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s' % (lb, _esc(g('periodFrom') or g('docDate')))
+    if until == 'revoked':
+        period = since + ' จนกว่า%sจะเพิกถอนเป็นหนังสือ' % ('ผู้มอบอำนาจช่วง' if is_sub else 'บริษัท')
+    elif until == 'position':
+        period = since + ' จนกว่าผู้รับมอบอำนาจ%sจะพ้นจากตำแหน่งที่ระบุไว้ข้างต้น ไม่ว่าด้วยเหตุใด' % lb
+    elif until == 'employment':
+        period = since + ' จนกว่าผู้รับมอบอำนาจ%sจะพ้นจากการเป็นลูกจ้างของบริษัท ไม่ว่าด้วยเหตุใด' % lb
     elif g('periodFrom') or g('periodTo'):
-        period = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ %s ถึงวันที่ %s' % (lb, _esc(g('periodFrom') or g('docDate')), _esc(g('periodTo')) or '..................')
+        period = since + ' เป็นต้นไป จนถึงวันที่ %s' % (_esc(g('periodTo')) or '..................')
     else:
         period = 'หนังสือมอบอำนาจ%sฉบับนี้ให้มีผลใช้บังคับตั้งแต่วันที่ลงนามในหนังสือฉบับนี้' % lb
     if is_sub:
         period += ' ทั้งนี้ ไม่เกินระยะเวลาและขอบเขตแห่งหนังสือมอบอำนาจที่อ้างถึงข้างต้น'
 
     no_period = bool(d.get('noPeriod'))   # ผู้ใช้เลือกไม่ใส่ระยะเวลา: ต่อ "จึงได้ลงลายมือชื่อ…" ท้ายย่อหน้าบรรดาการกระทำ
-    acts_p = 'บรรดาการกระทำใด ๆ ซึ่งผู้รับมอบอำนาจ%sได้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ให้ถือเสมือนว่าข้าพเจ้าเป็นผู้กระทำเองทั้งสิ้น' % (lb, lb)
-    sign = 'จึงได้ลงลายมือชื่อ%sไว้เป็นหลักฐาน' % ('' if is_sub else 'และประทับตราสำคัญ')
+    has_sub = not is_sub and any(re.search('อำนาจช่วง|ตัวแทนช่วง', c) for c in clauses)
+    acts_p = ('บรรดาการกระทำใด ๆ ที่ผู้รับมอบอำนาจ%s%sได้กระทำหรือจัดให้กระทำไปภายในขอบเขตแห่งหนังสือมอบอำนาจ%sฉบับนี้ ผู้มอบอำนาจ%sขอยืนยันรับรองและให้สัตยาบัน และให้มีผลผูกพันผู้มอบอำนาจ%sทุกประการ'
+              % (lb, ' และ/หรือผู้รับมอบอำนาจช่วง' if has_sub else '', lb, lb, lb))
+    sign = 'เพื่อเป็นหลักฐาน จึงได้ลงลายมือชื่อ%sไว้เป็นสำคัญต่อหน้าพยาน' % ('' if is_sub else 'และประทับตราสำคัญ')
+    # ข้อที่ต้องได้รับความเห็นชอบก่อน (GAS ส่งเลขข้อที่มีจริง เรียงแล้ว) — ข้อติดกัน 3+ = "ข้อ ก ถึงข้อ ข"
+    ap = [int(x) for x in (d.get('approval') or []) if str(x).isdigit() and 1 <= int(x) <= len(clauses)]
+    if len(clauses) == 1 or not ap:
+        ref = ''
+    elif len(ap) > 2 and ap == list(range(ap[0], ap[-1] + 1)):
+        ref = 'ข้อ %d ถึงข้อ %d' % (ap[0], ap[-1])
+    else:
+        ref = _join(['ข้อ %d' % k for k in ap], 'และ')
+    appr_p = ('<p>ทั้งนี้ การดำเนินการ%sข้างต้นโดยผู้รับมอบอำนาจ%s จะต้องได้รับความเห็นชอบจากผู้มอบอำนาจ%sก่อน และต้องเป็นไปตามกฎ ระเบียบ นโยบาย แนวปฏิบัติ และเงื่อนไขต่าง ๆ ของผู้มอบอำนาจ%s</p>'
+              % (('ตาม' + ref + ' ') if ref else '', lb, lb, lb)) if ap else ''
     cl_html = [_clause_html(i, c, len(clauses) == 1) for i, c in enumerate(clauses)]
     sk = None if is_sub else (g('stampKey') or None)   # ผู้มอบอำนาจช่วงลงนามในฐานะตัวแทน — ไม่ประทับตราบริษัท
     if sk:
@@ -196,6 +219,7 @@ def _build_poa_html(d, fit=False):
     body = ('<div class="poa-at">ทำที่ %s<br>วันที่ %s</div>' % (_esc(g('writtenAt') or co), _esc(g('docDate')) or '..................')
             + '<p>%s</p>' % intro
             + '\n'.join(cl_html)
+            + appr_p
             # ย่อหน้าสุดท้าย + ช่องลงนามอยู่หน้าเดียวกัน (.tail) ; ย่อหน้าก่อนหน้าไหลอยู่หน้าเดิมได้ — ไม่ยกท้ายทั้งก้อนจนหน้าแรกว่างครึ่งหน้า
             + ('' if no_period else '<p>%s</p>' % acts_p)
             + '<div class="tail"><p>%s</p>' % (acts_p + ' ' + sign if no_period else period + ' ' + sign)
