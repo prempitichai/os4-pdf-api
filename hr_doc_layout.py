@@ -15,7 +15,7 @@ hr_doc_layout.py — โครงหน้าร่วมของ "หนัง
 import re
 
 from template_utils import (
-    BODY_PT, TITLE_PT, SMALL_PT, lh as lh_ratio, font_face_css, page_head_css, merge_on_template, checkbox_svg,
+    BODY_PT, TITLE_PT, SMALL_PT, th_pt, lh as lh_ratio, font_face_css, page_head_css, merge_on_template, checkbox_svg,
     justify_css, justify_html, nowrap_tokens
 )
 
@@ -26,6 +26,8 @@ FRAME = False
 _LINE_PT = {False: 18, True: 17.5}
 # ระยะเพิ่มระหว่างข้อความสุดท้ายกับช่องลงนามแถวแรก (ผู้ใช้ขอให้ห่างขึ้น 2026-10-06 — เดิม 1mm ชื่อผู้ลงนามคนแรกชิดข้อความเกินไป)
 SIGN_GAP = '9mm'
+# ความสูงบรรทัดของช่องลงนาม (มม.) — table.sign td ใช้ line-height lh(1.6) ที่ BODY_PT ; ช่องลงนาม = 3 บรรทัด (ลงชื่อ / ชื่อ / ฐานะ)
+_SIGN_LINE_MM = BODY_PT * lh_ratio(1.6) * 25.4 / 72
 
 
 def esc(s):
@@ -95,6 +97,10 @@ def build_css(doc_number='', compact=False, frame=None):
     table.fields td.lbl { font-weight: bold; white-space: nowrap; width: 1%%; padding-left: 0; padding-right: 2.5mm; }   /* ป้ายกว้างเท่าข้อความ ไม่ล้นทับค่า */
     table.fields td.val + td.lbl { padding-left: 5mm; }
     table.fields td.val { border-bottom: 0.6pt dotted #777; word-wrap: break-word; }
+    /* field_grid: ความกว้างตาม <col> — ป้ายไม่บังคับกว้างเท่าข้อความ ; แถวถัดไปมีระยะห่างเท่าตารางแยกแถวเดิม */
+    table.fgrid { table-layout: fixed; }
+    table.fgrid td.lbl { width: auto; white-space: nowrap; }
+    table.fgrid td.val + td.lbl { padding-left: 3mm; }
 
     /* ตัวเลือก ☐/☒ — วาดด้วย SVG ไม่ขึ้นกับฟอนต์ */
     .opt { margin: 0.6mm 0 0.6mm 12mm; padding-left: 7mm; text-indent: -7mm; page-break-inside: avoid; }
@@ -121,15 +127,22 @@ def build_css(doc_number='', compact=False, frame=None):
     /* ช่องว่างให้เขียนเองภายหลัง (ค่าที่ยังไม่กรอกตอนสร้าง) */
     .bl      { display: inline-block; border-bottom: 0.6pt dotted #555; height: 1.05em; vertical-align: baseline; }
 
-    /* ที่ประทับตราบริษัท ข้างช่องลงนามของบริษัท */
-    .sg-wrap { display: flex; justify-content: center; align-items: flex-start; gap: 8mm; }
-    .sg-wrap .sg { margin: 0; }
+    /* ที่ประทับตราบริษัท — แถวของตัวเองเหนือผู้มีอำนาจลงนาม (ผู้ใช้กำหนด 2026-12-16)
+       วงกลมอยู่ตรงกลางเส้นลงชื่อของคอลัมน์ (เส้นเริ่มหลัง "ลงชื่อ" 11mm → เลื่อนขวาครึ่งหนึ่ง 5.5mm)
+       แถวถัดไปยังมีระยะ %(sgtop)s เหนือเส้นให้ลงลายมือชื่อ วงกลมจึงไม่ทับที่เซ็น
+       ข้อความในวงกลมห่อด้วย <span> — ข้อความตรงในกล่อง flex ถูก WeasyPrint วาง "ประทับตรา" กับ "บริษัท" เรียงกันบรรทัดเดียว */
     .seal    { width: 30mm; height: 30mm; border: 0.8pt dashed #888; border-radius: 50%%; display: flex; align-items: center;
-               justify-content: center; text-align: center; color: #888; font-size: %(small)spt; line-height: 1.2; margin-top: -4mm; }
-    tr.seal-row td { padding-top: 3mm; }
-    tr.seal-row .seal { margin: 0 auto; }
+               justify-content: center; text-align: center; color: #888; font-size: %(sealpt)spt; line-height: 1.2; }
+    table.sign tr.seal-row td { padding-top: 0; }
+    tr.seal-row .seal { margin: 0 auto; position: relative; left: 5.5mm; }
+    /* กรรมการคนเดียว + มีหัวหน้างาน: ตราอยู่ขวาช่องกรรมการ (ผู้ใช้สั่ง 2026-12-16) — ช่องลงนามคงอยู่กลางหน้า
+       วงกลมลอย (absolute) กึ่งกลางแนวตั้งของช่องลงนาม ; padding-bottom = ส่วนที่ยื่นต่ำกว่าช่อง ไม่ทับที่เซ็นของแถวถัดไป */
+    .sg-seal { position: relative; padding-bottom: %(sealdrop).1fmm; }
+    .sg-seal .seal { position: absolute; left: 100%%; top: %(sealtop).1fmm; margin-left: 8mm; }
     """ % {'head': page_head_css(doc_number), 'margin': page_margin, 'small': SMALL_PT, 'pt': BODY_PT, 'lh': lh,
            'frame_css': frame_css, 'gap': '1.6mm' if compact else '2.4mm', 'sgtop': '8.5mm' if compact else '9.5mm', 'sggap': SIGN_GAP, 'lh16': lh_ratio(1.6),
+           # ที่ประทับตรา: ตัวอักษรขนาดเดียวกับวงกลมของหนังสือมอบอำนาจ (signature_stamp, 12) — เดิม SMALL_PT (8, ขนาดข้อความขอบกระดาษ) เล็กจนอ่านยาก
+           'sealpt': th_pt(12), 'sealtop': (3 * _SIGN_LINE_MM - 30) / 2, 'sealdrop': (30 - 3 * _SIGN_LINE_MM) / 2,
            # ย่อหน้า / ข้อสัญญา / ข้อย่อย จัดชิดขอบสองด้าน (กระจายที่รอยต่อคำไทย)
            'justify': justify_css('p, .cl, .sub')}
 
@@ -189,39 +202,118 @@ def fields(rows):
     return h + '</div>'
 
 
-SEAL_HTML = '<div class="seal">ประทับตรา<br>บริษัท</div>'
+# ความกว้างพื้นที่เนื้อหา (มม.) — A4 210 ลบขอบซ้าย/ขวาของหน้า (ไม่มีกรอบ: 25 + 20) ; มีกรอบ: ขอบ 22 + 18 และ padding กรอบ 8 + 8
+_CONTENT_MM = 154 if FRAME else 165
 
 
-def signatures(cells, seal=False):
-    """ช่องลงนาม 2 คอลัมน์ — cells = [(ฐานะ, ชื่อ) | None, …] เรียงซ้าย→ขวา บน→ล่าง ; None = เว้นช่อง
-    แถวที่ว่างทั้งแถวถูกตัดออก
-    seal = เว้นที่ประทับตราบริษัทให้แถวแรก (ผู้ลงนามฝ่ายบริษัท): คนเดียว → วงกลมข้างช่องลงนาม ; สองคน → แถวของวงกลมใต้ทั้งคู่"""
-    def cell(c):
-        if not c:
-            return '<td></td>'
-        role, name = c
-        # มีชื่อ → (ชื่อ) ใต้เส้น ; ไม่มีชื่อ → ไม่ใส่วงเล็บว่าง (ตามที่ใช้มาเดิม)
-        # ไม่มีชื่อ → วงเล็บพร้อมเส้นประให้เขียนชื่อเอง (เดิมไม่มีที่เขียนชื่อ)
-        nm = '<div class="sg-name">(%s)</div>' % (esc(name) if str(name or '').strip() else '<span class="bl"></span>')
-        return ('<td><div class="sg"><div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>'
-                '%s<div class="sg-role">%s</div></div></td>' % (nm, esc(role)))
-    h, first = '<table class="sign">', True
-    for i in range(0, len(cells), 2):
-        pair = list(cells[i:i + 2]) + [None] * (2 - len(cells[i:i + 2]))
-        if not any(pair):
+# ช่องข้อมูลพนักงาน (สัญญาฝึกอบรม / หนังสือตักเตือน) — (ป้าย, ค่า, กว้างป้าย, กว้างค่า) มม. ; None = ที่เหลือของแถว
+#   ป้ายกว้างพอข้อความตัวหนา + ระยะ ; เลขบัตร 13 หลักแบบมีขีด ≈ 27 มม.
+#   รหัสพนักงาน 20 มม. (ผู้ใช้สั่งบีบ 2026-12-16 — ที่เหลือให้ตำแหน่ง / แผนก)
+def emp_row_name(name, age=None, idc=''):
+    """ชื่อ · อายุ (ถ้ามี) · เลขประจำตัวประชาชน"""
+    return ([('ชื่อ', name, 15, None)] + ([('อายุ', age, 13, 14)] if age is not None else [])
+            + [('เลขประจำตัวประชาชน', idc, 35, 32)])
+
+
+def emp_row_job(pos, dept, code):
+    """ตำแหน่ง · แผนก · รหัสพนักงาน"""
+    return [('ตำแหน่ง', pos, 15, None), ('แผนก', dept, 14, 47), ('รหัสพนักงาน', code, 23, 20)]
+
+
+def emp_row_wide(label, value):
+    return [(label, value, 15, None)]
+
+
+def field_grid(rows, width=_CONTENT_MM):
+    """ช่องข้อมูลหลายแถวในตารางเดียว — แต่ละแถวกำหนดความกว้างของตัวเอง (ป้าย + ค่า, มม.) ; ค่า None = ที่เหลือของแถว
+    ขอบเขตของทุกแถวรวมเป็นคอลัมน์ชุดเดียว (ช่องหนึ่งครอบหลายคอลัมน์ได้) ช่องแรกและขอบขวาจึงตรงกันทุกแถว
+    rows = [[(ป้าย, ค่า, กว้างป้าย, กว้างค่า | None), …], …]"""
+    spans = []
+    for row in rows:
+        fixed = sum(it[2] + (it[3] or 0) for it in row)
+        flex = max(width - fixed, 10) / max(sum(1 for it in row if it[3] is None), 1)
+        x, cells = 0.0, []
+        for label, value, lw, vw in row:
+            vw = flex if vw is None else vw
+            cells.append(('lbl', label, x, x + lw))
+            cells.append(('val', value, x + lw, x + lw + vw))
+            x += lw + vw
+        spans.append(cells)
+    edges = sorted({round(e, 2) for cells in spans for c in cells for e in (c[2], c[3])})
+    h = '<div class="fieldset"><table class="fields fgrid"><colgroup>'
+    h += ''.join('<col style="width:%.2fmm">' % (b - a) for a, b in zip(edges, edges[1:])) + '</colgroup>'
+    for cells in spans:
+        h += '<tr>'
+        for kind, text, a, b in cells:
+            n = edges.index(round(b, 2)) - edges.index(round(a, 2))
+            cs = (' colspan="%d"' % n) if n > 1 else ''
+            if kind == 'lbl':
+                h += '<td class="lbl"%s>%s</td>' % (cs, esc(text))
+            else:
+                h += '<td class="val"%s>%s</td>' % (cs, esc(text) or '&nbsp;')
+        h += '</tr>'
+    return h + '</table></div>'
+
+
+SEAL_HTML = '<div class="seal"><span>ประทับตรา<br>บริษัท</span></div>'
+
+
+SEAL = 'seal'   # ตำแหน่งที่ประทับตราในแถวของ signatures()
+
+
+def _sign_cell(c, colspan=False):
+    td = '<td colspan="2">' if colspan else '<td>'
+    if not c:
+        return td + '</td>'
+    if c == SEAL:
+        return td + SEAL_HTML + '</td>'
+    role, name, beside = (tuple(c) + (False,))[:3]   # beside = ตราอยู่ขวาช่องนี้
+    # ไม่มีชื่อ → วงเล็บพร้อมเส้นประให้เขียนชื่อเอง
+    nm = '<div class="sg-name">(%s)</div>' % (esc(name) if str(name or '').strip() else '<span class="bl"></span>')
+    return (td + '<div class="sg%s"><div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>'
+            '%s<div class="sg-role">%s</div>%s</div></td>' % (' sg-seal' if beside else '', nm, esc(role), SEAL_HTML if beside else ''))
+
+
+def signatures(rows):
+    """ช่องลงนาม 2 คอลัมน์ — rows = [[ซ้าย, ขวา] | [กลาง], …] ; ช่อง = (ฐานะ, ชื่อ) | SEAL (ที่ประทับตรา) | None (เว้นว่าง)
+    แถวที่ว่างทั้งแถวถูกตัดออก ; แถว [ซ้าย, ขวา] ที่มีคนเดียวคงตำแหน่งซ้าย/ขวาไว้ (ไม่ย้ายไปกลาง)"""
+    h = '<table class="sign">'
+    for row in rows:
+        row = list(row)
+        if not any(row):
             continue
-        if pair[0] and pair[1]:
-            h += '<tr>' + cell(pair[0]) + cell(pair[1]) + '</tr>'
-            if seal and first:
-                h += '<tr class="seal-row"><td colspan="2">' + SEAL_HTML + '</td></tr>'
+        cls = ' class="seal-row"' if SEAL in row else ''
+        if len(row) == 1:
+            h += '<tr%s>%s</tr>' % (cls, _sign_cell(row[0], colspan=True))
         else:
-            # แถวที่มีผู้ลงนามคนเดียว → อยู่กึ่งกลาง (ไม่ทิ้งช่องว่างครึ่งแถว)
-            c = cell(pair[0] or pair[1])
-            if seal and first:
-                c = c.replace('<td><div class="sg">', '<td><div class="sg-wrap"><div class="sg">', 1).replace('</div></td>', '</div>' + SEAL_HTML + '</div></td>', 1)
-            h += '<tr>' + c.replace('<td>', '<td colspan="2">', 1) + '</tr>'
-        first = False
+            h += '<tr%s>%s%s</tr>' % (cls, _sign_cell(row[0]), _sign_cell(row[1]))
     return h + '</table>'
+
+
+def hr_signatures(company, employee, supervisor='', witnesses=('', ''), company_role='นายจ้าง/บริษัท', seal=True):
+    """ช่องลงนามของเอกสารพนักงาน (สัญญาฝึกอบรม / หนังสือตักเตือน) — ผู้ใช้กำหนด 2026-12-16
+    company = ชื่อกรรมการผู้มีอำนาจลงนาม 1–2 คน ; supervisor ว่าง = ไม่มีช่องหัวหน้างาน
+    ตราอยู่เหนือผู้มีอำนาจลงนาม ยกเว้นกรรมการคนเดียวที่มีหัวหน้างาน: ตราอยู่ขวาช่องกรรมการ
+
+      กรรมการ 1 · ไม่มีหัวหน้างาน : [ตรา | –] → [กรรมการ | พนักงาน] → [พยาน | พยาน]
+      กรรมการ 1 · มีหัวหน้างาน   : [กรรมการ + ตราทางขวา] → [พนักงาน | หัวหน้างาน] → [พยาน | พยาน]
+      กรรมการ 2 · ไม่มีหัวหน้างาน : [ตรา] → [กรรมการ 1 | กรรมการ 2] → [พนักงาน] → [พยาน | พยาน]
+      กรรมการ 2 · มีหัวหน้างาน   : [ตรา] → [กรรมการ 1 | กรรมการ 2] → [พนักงาน | หัวหน้างาน] → [พยาน | พยาน]
+    ([a | b] = ซ้าย | ขวา ; [a] = กลางหน้า)"""
+    names = [str(n or '').strip() for n in (company if isinstance(company, (list, tuple)) else [company])]
+    names = ([names[0]] + [n for n in names[1:] if n])[:2] or ['']   # คนที่ 1 มีช่องเสมอ (ว่าง = เส้นประให้เขียนชื่อ) ; คนที่ 2 เฉพาะที่ระบุ
+    sup = str(supervisor or '').strip()
+    emp = ('พนักงาน', employee)
+    wit = [('พยาน', (list(witnesses) + ['', ''])[0]), ('พยาน', (list(witnesses) + ['', ''])[1])]
+    if len(names) == 2:
+        rows = [[SEAL] if seal else [None],
+                [(company_role, names[0]), (company_role + ' (คนที่ 2)', names[1])],
+                [emp, ('หัวหน้างาน', sup)] if sup else [emp]]
+    elif sup:
+        rows = [[(company_role, names[0], seal)], [emp, ('หัวหน้างาน', sup)]]
+    else:
+        rows = [[SEAL, None] if seal else [None], [(company_role, names[0]), emp]]
+    return signatures(rows + [wit])
 
 
 def nowrap(text):

@@ -24,7 +24,7 @@ import logging
 from flask import request, jsonify
 from template_utils import html_to_pdf
 from hr_doc_layout import (
-    esc as _esc, blank, document, fields, nowrap, signatures, merge_multi_page
+    esc as _esc, blank, document, fields, nowrap, hr_signatures, field_grid, emp_row_name, emp_row_job, emp_row_wide, merge_multi_page
 )
 
 logger = logging.getLogger(__name__)
@@ -83,12 +83,12 @@ def _build_training_html(data):
     body = f"""
 <p class="flush lead"><b>หลักสูตร :</b> {blank(g('courseName'), '120mm')}</p>
 <p>สัญญาฉบับนี้ทำขึ้นเมื่อวันที่ {c_date} เดือน {c_month} พ.ศ. {c_year} ระหว่าง {company} {company_addr} ซึ่งต่อไปนี้เรียกว่า <b>"บริษัทฯ"</b> ฝ่ายหนึ่งกับ</p>
-{fields([
-    [('นาย / นาง / นางสาว', emp_name)],
-    [('ตำแหน่ง', g('employeePosition'), '58%'), ('แผนก', g('employeeDepartment'))],
-    [('อายุ', g('employeeAge'), '16mm'), ('เลขประจำตัวประชาชน', g('employeeIdCard'), '50mm'), ('รหัสพนักงาน', g('employeeCode'))],
-    [('ที่อยู่', g('employeeAddress'))],
-] + ([] if g('employeeAddress') else [[('', '')]]))}
+{field_grid([
+    # ชื่อในทะเบียนมีคำนำหน้าแล้ว → ป้าย "ชื่อ" (เดิม "นาย / นาง / นางสาว" ซ้ำกับคำนำหน้าในชื่อ) — ผู้ใช้สั่ง 2026-12-16
+    emp_row_name(emp_name, g('employeeAge'), g('employeeIdCard')),
+    emp_row_job(g('employeePosition'), g('employeeDepartment'), g('employeeCode')),
+    emp_row_wide('ที่อยู่', g('employeeAddress')),
+] + ([] if g('employeeAddress') else [emp_row_wide('', '')]))}
 <p>ซึ่งต่อไปในสัญญาจะเรียกว่า <b>"พนักงาน"</b> อีกฝ่ายหนึ่ง</p>
 <div class="sec">ทั้งสองฝ่ายจึงได้ตกลงกันดังต่อไปนี้</div>
 <p class="cl"><b>ข้อ 1.</b> บริษัทฯ จะส่งพนักงานไปศึกษา / ฝึกอบรม / สอบตามหลักสูตร ในวันที่ {t_date} เดือน {t_month} พ.ศ. {t_year} โดยบริษัทฯ จะรับผิดชอบค่าใช้จ่ายเกี่ยวกับการฝึกอบรมในครั้งนี้เป็นจำนวนเงิน {t_cost} บาท ({t_cost_txt}) ทั้งนี้ ค่าใช้จ่ายดังกล่าวไม่เกี่ยวข้องกับเงินเดือนที่พนักงานได้รับจากบริษัทฯ</p>
@@ -105,14 +105,8 @@ def _build_training_html(data):
 <p>อนึ่งการที่บริษัทฯ ไม่ใช้สิทธิหรือประวิงการใช้สิทธิ หรืออำนาจใดๆ ตามที่ระบุไว้ในสัญญานี้ในครั้งหนึ่งครั้งใด ไม่ถือว่าเป็นการที่บริษัทฯ สละสิทธิในเรื่องดังกล่าวต่อไป</p>
 <div class="keep">
 <p>สัญญานี้ทำขึ้น 2 (สอง) ฉบับ คู่สัญญาทั้งสองฝ่ายได้อ่านและเข้าใจข้อความและเงื่อนไขต่างๆ แห่งสัญญาฉบับนี้โดยละเอียดตลอดครบถ้วนแล้ว เห็นว่าถูกต้องตามเจตนาทุกประการเพื่อเป็นหลักฐานจึงได้ลงลายมือชื่อ และประทับตรา (ถ้ามี) ไว้เป็นสำคัญและคู่สัญญาต่างยึดถือไว้ฝ่ายละหนึ่งฉบับ</p>
-{signatures([
-    ('นายจ้าง/บริษัทฯ', g('companySignerName')),
-    ('นายจ้าง/บริษัทฯ (คนที่ 2)', co2) if co2 else None,
-    ('พนักงาน', str(data.get('employeeSignerName', emp_name) or '').strip()),
-    ('หัวหน้างาน', g('supervisorName')),
-    ('พยาน', g('witness1Name')),
-    ('พยาน', g('witness2Name')),
-], seal=True)}
+{hr_signatures([g('companySignerName'), co2], str(data.get('employeeSignerName', emp_name) or '').strip(),
+               g('supervisorName'), (g('witness1Name'), g('witness2Name')), company_role='นายจ้าง/บริษัทฯ')}
 </div>
 """
     return document('สัญญาเข้าศึกษา / ฝึกอบรม / สอบ', body, g('docNumber'), compact=True)

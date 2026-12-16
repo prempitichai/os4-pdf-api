@@ -159,7 +159,8 @@ def _img_to_base64_uri(path):
 #   ที่ประทับตรา: มีตรา = รูปตรา ; ไม่มี = วงกลมเส้นประ "ประทับตราบริษัท" (แบบหนังสือมอบอำนาจ)
 # ═══════════════════════════════════════════════════════════════
 SEAL_PLACEHOLDER_HTML = ('<div class="seal" style="width:30mm; height:30mm; border:0.8pt dashed #888; border-radius:50%; display:flex; align-items:center; '
-                         'justify-content:center; text-align:center; color:#888; font-size:12pt; line-height:1.2; margin:0 auto;">ประทับตรา<br>บริษัท</div>')   # ใช้ได้ทุกแบบเอกสาร (ไม่พึ่ง CSS ของแต่ละแบบ)
+                         'justify-content:center; text-align:center; color:#888; font-size:12pt; line-height:1.2; margin:0 auto;"><span>ประทับตรา<br>บริษัท</span></div>')   # ใช้ได้ทุกแบบเอกสาร (ไม่พึ่ง CSS ของแต่ละแบบ)
+# ข้อความห่อด้วย <span> (2026-12-16) — ข้อความตรงในกล่อง flex ถูก WeasyPrint วาง "ประทับตรา" กับ "บริษัท" เรียงกันบรรทัดเดียว
 
 
 def signature_img_html(key):

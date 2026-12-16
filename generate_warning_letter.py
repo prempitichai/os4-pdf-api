@@ -19,7 +19,7 @@ import logging
 from flask import request, jsonify
 from template_utils import html_to_pdf
 from hr_doc_layout import (
-    esc as _esc, document, fields, nowrap, option, paragraphs, signatures, merge_multi_page
+    esc as _esc, document, fields, nowrap, option, paragraphs, hr_signatures, field_grid, emp_row_name, emp_row_job, emp_row_wide, merge_multi_page
 )
 
 logger = logging.getLogger(__name__)
@@ -44,10 +44,10 @@ def _build_warning_html(data):
 
     body = f"""
 <p>หนังสือฉบับนี้ทำขึ้นเมื่อวันที่ {e(date_text)} ระหว่าง {nowrap(g('companyName'))} {nowrap(g('companyAddress'))}</p>
-{fields([
-    [('นาย / นาง / นางสาว', emp_name)],
-    [('เลขประจำตัวประชาชน', g('employeeIdCard')), ('รหัสพนักงาน', g('employeeCode'))],
-    [('ตำแหน่ง', g('employeePosition')), ('แผนก', g('employeeDepartment'))],
+{field_grid([
+    # ชื่อในทะเบียนมีคำนำหน้าแล้ว → ป้าย "ชื่อ" (เดิม "นาย / นาง / นางสาว") ; ความกว้างชุดเดียวกับสัญญาฝึกอบรม — ผู้ใช้สั่ง 2026-12-16
+    emp_row_name(emp_name, idc=g('employeeIdCard')),
+    emp_row_job(g('employeePosition'), g('employeeDepartment'), g('employeeCode')),
 ])}
 <div class="sec">พฤติการณ์การกระทำผิดที่เกิดขึ้น เมื่อวันที่ {e(g('incidentDate'))}</div>
 <div class="box">{paragraphs(data.get('violationDetails', '')) or '<p>&nbsp;</p>'}</div>
@@ -67,14 +67,8 @@ def _build_warning_html(data):
 {option(notif_method == 'posted', 'ติดประกาศให้ทราบในสถานประกอบการ')}
 {option(notif_method == 'read_aloud', 'อ่านให้ผู้กระทำความผิดทราบ โดยมีพยานรับรู้การลงโทษในครั้งนี้และลงนามเป็นพยานอย่างน้อย 2 คน')}
 {option(notif_method == 'mail', 'ส่งไปรษณีย์ลงทะเบียนตามที่อยู่ที่ติดต่อได้')}
-{signatures([
-    ('นายจ้าง/บริษัท', g('companySignerName')),
-    ('นายจ้าง/บริษัท (คนที่ 2)', co2) if co2 else None,
-    ('พนักงาน', str(data.get('employeeSignerName', emp_name) or '').strip()),
-    ('หัวหน้างาน', g('supervisorName')),
-    ('พยาน', g('witness1Name')),
-    ('พยาน', g('witness2Name')),
-])}
+{hr_signatures([g('companySignerName'), co2], str(data.get('employeeSignerName', emp_name) or '').strip(),
+               g('supervisorName'), (g('witness1Name'), g('witness2Name')), company_role='นายจ้าง/บริษัท')}
 </div>
 """
     return document('หนังสือตักเตือนพนักงาน', body, g('docNumber'))
