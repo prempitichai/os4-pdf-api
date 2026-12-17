@@ -378,7 +378,12 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     ROW_H    = 16
     FS_TBL   = th_pt(14)
 
+    BOX_T    = BOX_DAT
     max_rows = max(1, int((t_end - t_start - HEADER_H) / ROW_H))
+    # [2026-12-17] เกินตารางไม่กี่แถว → ย่อแถว/ตัวอักษรให้จบในหน้าเดียว (เช่น สิ่งนำกลับ 5 รายการ เดิมได้ 3 แถว + "ต่อหน้าถัดไป")
+    if not more and len(items) > max_rows and (t_end - t_start - HEADER_H - 4) / len(items) >= 13.2:
+        ROW_H, FS_TBL, BOX_T = 13.2, th_pt(13), th_box(13)
+        max_rows = len(items)
     fit_rows = max_rows - 1 if (more or len(items) > max_rows) else max_rows   # เหลือแถวสุดท้ายไว้บอกว่ามีต่อ
     row_items = items[:fit_rows]
     left = len(items) - len(row_items) + more
@@ -390,7 +395,7 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.6)
     cv.rect(LX, h_bot, RX - LX, HEADER_H, fill=0, stroke=1)
 
-    hdr_text_y = h_bot + (HEADER_H - BOX_DAT) / 2
+    hdr_text_y = h_bot + (HEADER_H - BOX_T) / 2
     cv.setFont(FB, FS_TBL); cv.setFillColor(C_ACCENT)
 
     lbl_n = 'ลำดับ'
@@ -412,7 +417,7 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     for i in range(max_rows):
         r_bot = Y(t_start + HEADER_H + (i + 1) * ROW_H)
         r_top = r_bot + ROW_H
-        text_y = r_bot + (ROW_H - BOX_DAT) / 2
+        text_y = r_bot + (ROW_H - BOX_T) / 2
         max_w = COL_QTY - COL_NUM - 12
 
         if i < len(row_items):
