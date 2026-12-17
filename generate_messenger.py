@@ -499,6 +499,20 @@ def _accent_bar(cv, t):
 # MAIN
 # ════════════════════════════════════════════════════════════
 
+def _draw_receive_qr(cv, url, size=56):
+    from reportlab.graphics.barcode.qr import QrCodeWidget
+    from reportlab.graphics.shapes import Drawing
+    from reportlab.graphics import renderPDF
+    w = QrCodeWidget(url, barLevel='M')
+    x0, y0, x1, y1 = w.getBounds()
+    dr = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
+    dr.add(w)
+    renderPDF.draw(dr, cv, LX - 4, Y(14) - size)
+    cv.setFont(F, th_pt(9)); cv.setFillColor(HexColor('#555555'))
+    cv.drawString(LX + size, Y(14) - 22, 'สแกนเมื่อได้รับ')
+    cv.drawString(LX + size, Y(14) - 33, 'สิ่งที่นำกลับคืน')
+
+
 def generate_messenger_pdf(data):
     """
     สร้าง PDF ใบสั่งงาน Messenger & Logistic
@@ -525,6 +539,13 @@ def generate_messenger_pdf(data):
                      preserveAspectRatio=True, mask='auto')
     except Exception as e:
         logger.debug(f"Logo load ล้มเหลว: {e}")
+
+    # ── [2026-12-17] QR รับคืน (มุมซ้ายบน) — GAS ส่ง receiveUrl เมื่อมีสิ่งที่นำกลับ ; สแกน = เปิดสัญญาที่แท็บ นำส่ง / นำกลับ ──
+    if _s(d.get('receiveUrl')):
+        try:
+            _draw_receive_qr(cv, _s(d.get('receiveUrl')))
+        except Exception as e:
+            logger.warning(f"QR รับคืน ล้มเหลว: {e}")
 
     # ── Background bands (วาดก่อน text ทั้งหมด) ──────────────────────────
     # Entity section — no border box (ลบกรอบสีฟ้าออก)
