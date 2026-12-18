@@ -833,6 +833,7 @@ def health():
         'font':             THAI_FONT,
         'font_registered':  font_ok,
         'debug_mode':       DEBUG_MODE,
+        'commit':           (os.environ.get('RENDER_GIT_COMMIT') or '')[:7],   # Render ใส่ให้ทุก deploy — GAS Admin ใช้ดูว่าเวอร์ชันล่าสุดขึ้นแล้ว
     })
 
 
