@@ -47,6 +47,7 @@ import base64
 import logging
 from datetime import datetime
 from flask import request, jsonify
+from doc_texts import S
 from template_utils import (
     merge_on_template, html_to_pdf, build_css, build_html,
     fmt, fmt_date_th, sig_closing, justify_html, para_kind,
@@ -130,7 +131,7 @@ def _references_html(refs):
         value = _esc(refs[0])
     else:
         value = '<br>'.join(f'{i}. {_esc(r)}' for i, r in enumerate(refs, 1))
-    return ('<div class="subject-line"><span class="subject-label">อ้างถึง</span>'
+    return (f'<div class="subject-line"><span class="subject-label">{S("ref.l", "อ้างถึง")}</span>'
             f'<span class="subject-value">{value}</span></div>')
 
 
@@ -259,11 +260,11 @@ def _build_general_letter_html(data):
         body_html = '\n'.join(para_html[:-1])
         sig_html = '<div class="keep-tail">\n' + para_html[-1] + '\n' + sig_html + '\n</div>'
     page = f"""<div class="page">
-  {'<div class="doc-number">เลขที่ ' + doc_number + '</div>' if doc_number else ''}
+  {'<div class="doc-number">' + S('no', 'เลขที่ {เลขที่หนังสือ}', {'เลขที่หนังสือ': doc_number}) + '</div>' if doc_number else ''}
   <div class="title">{title}</div>
-  <div class="written-at">เขียนที่ {_esc(entity_name)}<br>วันที่ {doc_date}</div>
-  {'<div class="subject-line"><span class="subject-label">เรื่อง</span><span class="subject-value">' + subject + '</span></div>' if subject else ''}
-  {'<div class="subject-line"><span class="subject-label">เรียน</span><span class="subject-value">' + recipient + '</span></div>' if recipient else ''}
+  <div class="written-at">{S('at', 'เขียนที่ {สถานที่}', {'สถานที่': _esc(entity_name)})}<br>{S('date', 'วันที่ {วันที่หนังสือ}', {'วันที่หนังสือ': doc_date})}</div>
+  {'<div class="subject-line"><span class="subject-label">' + S('subject.l', 'เรื่อง') + '</span><span class="subject-value">' + subject + '</span></div>' if subject else ''}
+  {'<div class="subject-line"><span class="subject-label">' + S('to.l', 'เรียน') + '</span><span class="subject-value">' + recipient + '</span></div>' if recipient else ''}
   {_references_html(refs)}
 {body_html}
   {sig_html}

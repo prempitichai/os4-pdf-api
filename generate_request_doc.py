@@ -16,6 +16,7 @@ import base64
 import logging
 from datetime import datetime
 from flask import request, jsonify
+from doc_texts import S
 from template_utils import (
     merge_on_template, html_to_pdf, font_face_css, checkbox_svg,
     BODY_PT, TITLE_PT, SMALL_PT, lh
@@ -265,9 +266,9 @@ def _build_request_doc_html(data):
                 is_sel = doc_name in selected_docs
                 copies = selected_docs.get(doc_name, '')
                 doc_rows += f'<td class="cb-cell">{_box(is_sel)}</td>'
-                doc_rows += f'<td>{_esc(doc_name)}</td>'
+                doc_rows += f'<td>{S(doc_name, doc_name)}</td>'
                 doc_rows += f'<td class="qty-cell">{copies if is_sel else ""}</td>'
-                doc_rows += f'<td class="unit-cell">ชุด</td>'
+                doc_rows += f'<td class="unit-cell">{S("ชุด", "ชุด")}</td>'
             else:
                 doc_rows += '<td colspan="4"></td>'
         doc_rows += '</tr>'
@@ -278,27 +279,27 @@ def _build_request_doc_html(data):
 
     # ── Build body ──
     body = f"""<div class="page">
-    <h1>Request Company Document</h1>
-    <div class="date-line">Request date : <span class="date-val">{today}</span></div>
+    <h1>{S('title', 'Request Company Document')}</h1>
+    <div class="date-line">{S('date', 'Request date :')} <span class="date-val">{today}</span></div>
     
-    <div class="section-label">Company</div>
+    <div class="section-label">{S('company', 'Company')}</div>
     <table class="company-grid"><tr>
         <td>{left_html}</td>
         <td>{right_html}</td>
     </tr></table>
     
     <div class="info-block">
-        <div class="info-row"><strong>ใช้สำหรับ</strong> <span class="val">{contract_name or '......'}</span></div>
-        <div class="info-row"><strong>กับ</strong> <span class="val">{company or '......'}</span> <strong>เท่านั้น</strong></div>
-        <div class="info-row"><strong>ใช้ภายในวันที่</strong> <span class="val" style="flex:none;min-width:30mm">{deadline or '......'}</span></div>
+        <div class="info-row"><strong>{S('for', 'ใช้สำหรับ')}</strong> <span class="val">{contract_name or '......'}</span></div>
+        <div class="info-row"><strong>{S('with', 'กับ')}</strong> <span class="val">{company or '......'}</span> <strong>{S('only', 'เท่านั้น')}</strong></div>
+        <div class="info-row"><strong>{S('within', 'ใช้ภายในวันที่')}</strong> <span class="val" style="flex:none;min-width:30mm">{deadline or '......'}</span></div>
     </div>
     
-    <div class="doc-title">รายการเอกสารที่ต้องการ</div>
+    <div class="doc-title">{S('list', 'รายการเอกสารที่ต้องการ')}</div>
     <table class="doc-table">
         {doc_rows}
     </table>
     
-    <div class="extra"><strong>เพิ่มเติม :</strong> <span class="val">{additional}</span></div>
+    <div class="extra"><strong>{S('more', 'เพิ่มเติม :')}</strong> <span class="val">{additional}</span></div>
     {footer_html}
 </div>"""
 

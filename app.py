@@ -56,6 +56,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from pypdf import PdfReader, PdfWriter
 
+import doc_texts
+from doc_texts import L
 from generate_lg_pettycash import generate_lg_pdf, generate_pettycash_pdf
 from generate_messenger import generate_messenger_pdf
 from generate_bg_withdraw import register_bg_withdraw_routes
@@ -574,7 +576,7 @@ def _bg_sign(c, x, y, title, w=170, h=68):
     c.line(x + 15, y + h - 36, x + w - 15, y + h - 36)
     c.setFillColor(_LGRAY)
     c.drawCentredString(x + w / 2, y + h - 49, '(                                               )')
-    c.drawCentredString(x + w / 2, y + h - 62, 'วันที่ ........./................/...........')
+    c.drawCentredString(x + w / 2, y + h - 62, L('วันที่ ........./................/...........'))
     c.setFillColor(_B)
 
 
@@ -615,29 +617,29 @@ def _create_bg_delivery_pdf(d):
     mx = 35; mr = pw - 35
 
     c.setFont(THAI_FONT_BOLD, _S16); c.setFillColor(_BLUE)
-    c.drawCentredString(pw / 2, ph - 38, 'แบบฟอร์มนำส่งหนังสือค้ำประกัน')
+    c.drawCentredString(pw / 2, ph - 38, L('แบบฟอร์มนำส่งหนังสือค้ำประกัน'))
     c.setFont(_TF, _S14); c.setFillColor(_LGRAY)
-    c.drawCentredString(pw / 2, ph - 52, 'กรมธรรม์ประกันภัย / Bank Guarantee Delivery Form')
+    c.drawCentredString(pw / 2, ph - 52, L('กรมธรรม์ประกันภัย / Bank Guarantee Delivery Form'))
     c.setStrokeColor(_BLUE); c.setLineWidth(1.5)
     c.line(pw / 2 - 140, ph - 59, pw / 2 + 140, ph - 59)
 
-    y = _bg_section(c, mx, ph - 72, mr - mx, 'ส่วนที่ 1 — ผู้นำส่งเอกสาร / ผู้รับเอกสาร')
+    y = _bg_section(c, mx, ph - 72, mr - mx, L('ส่วนที่ 1 — ผู้นำส่งเอกสาร / ผู้รับเอกสาร'))
     half = (mr - mx) / 2 - 10; lx = mx; rx = mx + half + 20; rh = 17; g = 5; lw = 36
 
     y -= 5
     c.setFont(_TF, _S14)
-    c.setFillColor(_TEAL);  c.drawString(lx + 5, y, 'ผู้นำส่งเอกสาร')
-    c.setFillColor(_BLUE);  c.drawString(rx + 5, y, 'ผู้รับเอกสาร')
+    c.setFillColor(_TEAL);  c.drawString(lx + 5, y, L('ผู้นำส่งเอกสาร'))
+    c.setFillColor(_BLUE);  c.drawString(rx + 5, y, L('ผู้รับเอกสาร'))
 
     for i, (lb, vl, vr) in enumerate([('ชื่อ', sn, rn), ('บริษัท', sc, rc), ('โทร', sp, rp)]):
         fy = y - 22 - i * (rh + g)
-        _bg_label(c, lx + 5, fy + 4, lb)
+        _bg_label(c, lx + 5, fy + 4, L(lb))
         _bg_field(c, lx + lw + 10, fy, half - lw - 15, rh, vl)
-        _bg_label(c, rx + 5, fy + 4, lb)
+        _bg_label(c, rx + 5, fy + 4, L(lb))
         _bg_field(c, rx + lw + 10, fy, half - lw - 15, rh, vr)
 
     ty = y - 22 - 2 * (rh + g) - 12
-    ty = _bg_section(c, mx, ty, mr - mx, 'ส่วนที่ 2 — ข้อมูลจัดเก็บเอกสาร')
+    ty = _bg_section(c, mx, ty, mr - mx, L('ส่วนที่ 2 — ข้อมูลจัดเก็บเอกสาร'))
 
     # ความกว้างคอลัมน์รวม = ความกว้างเนื้อหา (772pt) พอดี — เดิมรวม 782pt ตารางล้นขอบขวา 10pt
     hds = ['#', 'เลขที่สัญญา', 'ชื่อสัญญา', 'ประเภทเอกสาร', 'เลขที่เอกสาร',
@@ -650,6 +652,7 @@ def _create_bg_delivery_pdf(d):
     c.setFillColor(_W); c.setFont(_TF, _S14)
     cx_ = tx_tbl
     for i, ht in enumerate(hds):
+        ht = L(ht); fs = min(_S14, _S14 * (cw_tbl[i] - 2) / max(c.stringWidth(ht, _TF, _S14), 1)); c.setFont(_TF, fs)   # หัวคอลัมน์ที่ผู้ใช้แก้ให้ยาวขึ้น → ย่อให้พอดีช่อง
         c.drawCentredString(cx_ + cw_tbl[i] / 2, ty - thh + 6, ht)
         cx_ += cw_tbl[i]
 
@@ -671,19 +674,19 @@ def _create_bg_delivery_pdf(d):
         cx_ += cw_tbl[i]
 
     sy = ty - thh - tdh - 10
-    sy = _bg_section(c, mx, sy, mr - mx, 'ส่วนที่ 3 — สำหรับเจ้าหน้าที่รับเอกสาร')
+    sy = _bg_section(c, mx, sy, mr - mx, L('ส่วนที่ 3 — สำหรับเจ้าหน้าที่รับเอกสาร'))
     sy -= 5
-    _bg_label(c, mx + 10, sy, 'ข้าพเจ้าตรวจสอบรายละเอียดแล้ว ถูกต้องครบถ้วน')
+    _bg_label(c, mx + 10, sy, L('ข้าพเจ้าตรวจสอบรายละเอียดแล้ว ถูกต้องครบถ้วน'))
     sx = pw / 2 - 190
-    _bg_sign(c, sx, sy - 80, 'ลงนามผู้นำส่ง')
-    _bg_sign(c, sx + 210, sy - 80, 'ลงนามผู้รับเอกสาร')
+    _bg_sign(c, sx, sy - 80, L('ลงนามผู้นำส่ง'))
+    _bg_sign(c, sx + 210, sy - 80, L('ลงนามผู้รับเอกสาร'))
 
     # ═══════════════════════════════════════════════════════
     # [BG-v7] ส่วนที่ 4 — รายละเอียดสำหรับการขอคืนหลักประกัน
     # ═══════════════════════════════════════════════════════
     # ตำแหน่ง: ใต้ส่วนที่ 3 (ใต้กล่องลงนาม) ; เส้นประ 3 บรรทัดให้เขียนด้วยมือ
     s4y = sy - 80 - 12
-    s4y = _bg_section(c, mx, s4y, mr - mx, 'ส่วนที่ 4 — รายละเอียดสำหรับการขอคืนหลักประกัน')
+    s4y = _bg_section(c, mx, s4y, mr - mx, L('ส่วนที่ 4 — รายละเอียดสำหรับการขอคืนหลักประกัน'))
     _line_w  = mr - mx - 20          # เว้น padding 10 ซ้าย + 10 ขวา
     _line_x1 = mx + 10
     _line_x2 = _line_x1 + _line_w
@@ -710,13 +713,14 @@ def _create_bg_delivery_pdf(d):
         """ข้อความบรรทัดเดียว — ยาวเกินใส่ … (ไม่ล้นกรอบ)"""
         return _wrap_text(sw_, text, max_w, 1)[0]
 
-    def chk_text(x, y, on, text):
+    def chk_text(x, y, on, text, v=None):
         _bg_chk(c, x, y, on)
         c.setFont(_TF, _S14); c.setFillColor(_B)
-        c.drawString(x + 14, y + 1.5, text)
+        c.drawString(x + 14, y + 1.5, fit(L(text, v), m2 + fw - 24 - x))
 
     def labelled(x, y, label, w, text, gap=6):
         """ป้าย + ช่องกรอก — ช่องเริ่มหลังป้ายพอดี ; คืนตำแหน่ง x ท้ายช่อง"""
+        label = L(label)
         _bg_label(c, x, y + 4, label)
         fx = x + sw_(label) + gap
         _bg_field(c, fx, y, w - (fx - x), FH, text)
@@ -734,7 +738,7 @@ def _create_bg_delivery_pdf(d):
     # ── แบบส่งหลักประกัน ──
     c.setStrokeColor(_TEAL);  c.setLineWidth(1.2); c.rect(m2, sb, fw, sh)
     c.setFillColor(_TEAL); c.rect(pw2 / 2 - bw / 2, st - 9, bw, 18, fill=1)
-    c.setFillColor(_W); c.setFont(_TF, _S14); c.drawCentredString(pw2 / 2, st - 3.5, 'แบบส่งหลักประกัน')
+    c.setFillColor(_W); c.setFont(_TF, _S14); c.drawCentredString(pw2 / 2, st - 3.5, L('แบบส่งหลักประกัน'))
     c.setFillColor(_B)
 
     cy = st - 32
@@ -745,7 +749,7 @@ def _create_bg_delivery_pdf(d):
     cy -= RH + 2
     st_ = fit(sc or cpy, fw - 60)
     c.setFont(_TF, _S14); c.setFillColor(_B); c.drawString(m2 + 10, cy, st_)
-    c.setFillColor(_TEAL); c.drawString(m2 + 10 + sw_(st_) + 5, cy, 'ได้ส่ง')
+    c.setFillColor(_TEAL); c.drawString(m2 + 10 + sw_(st_) + 5, cy, L('ได้ส่ง'))
 
     cy -= RH
     chk_text(m2 + 10,  cy, ib, 'หลักประกันซอง')
@@ -774,23 +778,23 @@ def _create_bg_delivery_pdf(d):
     # [BG-v7 #5] แบบส่ง — bgv = formatted money "62,500.00 บาท" แล้ว
     x_ = labelled(x_ + 10, cy - 4, 'จำนวน', 185, bgv)
     c.setFont(_TF, _S14); c.setFillColor(_LGRAY)
-    c.drawString(x_ + 10, cy, 'ครบถ้วนถูกต้องเรียบร้อย')
-    _bg_sign(c, pw2 / 2 - 85, cy - 86, 'ลงชื่อผู้ส่งหลักประกัน')
+    c.drawString(x_ + 10, cy, L('ครบถ้วนถูกต้องเรียบร้อย'))
+    _bg_sign(c, pw2 / 2 - 85, cy - 86, L('ลงชื่อผู้ส่งหลักประกัน'))
 
     # ── แบบคืนหลักประกัน ──
     c.setStrokeColor(_PURPLE); c.setLineWidth(1.2); c.rect(m2, rb, fw, rh2)
     c.setFillColor(_PURPLE); c.rect(pw2 / 2 - bw / 2, rt - 9, bw, 18, fill=1)
-    c.setFillColor(_W); c.setFont(_TF, _S14); c.drawCentredString(pw2 / 2, rt - 3.5, 'แบบคืนหลักประกัน')
+    c.setFillColor(_W); c.setFont(_TF, _S14); c.drawCentredString(pw2 / 2, rt - 3.5, L('แบบคืนหลักประกัน'))
     c.setFillColor(_B)
 
     cy2 = rt - 30
     chd_ = fit(chd, fw - 60)
     c.setFont(_TF, _S14); c.drawString(m2 + 10, cy2, chd_)
-    c.setFillColor(_PURPLE); c.drawString(m2 + 10 + sw_(chd_) + 5, cy2, 'ได้คืน')
+    c.setFillColor(_PURPLE); c.drawString(m2 + 10 + sw_(chd_) + 5, cy2, L('ได้คืน'))
 
     cy2 -= RH
     for lb, cv2 in [('หลักประกันซอง', ib), ('หลักประกันสัญญา', ic), ('เอกสารประกันภัย', ii)]:
-        chk_text(m2 + 10, cy2, cv2, fit(lb + '  ของ  ' + cpy, fw - 34))
+        chk_text(m2 + 10, cy2, cv2, lb + '  ของ  {คู่สัญญา}', {'คู่สัญญา': cpy})
         cy2 -= 17
 
     cy2 -= 5
@@ -807,8 +811,8 @@ def _create_bg_delivery_pdf(d):
     # [BG-v7 #6] แบบคืน — bgv = formatted money "62,500.00 บาท" แล้ว
     x_ = labelled(x_ + 10, cy2 - 4, 'จำนวน', 185, bgv)
     c.setFont(_TF, _S14); c.setFillColor(_LGRAY)
-    c.drawString(x_ + 10, cy2, 'ครบถ้วน')
-    _bg_sign(c, pw2 / 2 - 85, cy2 - 86, 'ลงชื่อผู้คืนหลักประกัน')
+    c.drawString(x_ + 10, cy2, L('ครบถ้วน'))
+    _bg_sign(c, pw2 / 2 - 85, cy2 - 86, L('ลงชื่อผู้คืนหลักประกัน'))
 
     c.save()
     return buf.getvalue()
@@ -817,6 +821,21 @@ def _create_bg_delivery_pdf(d):
 # ════════════════════════════════════════════════════════════
 # ROUTES
 # ════════════════════════════════════════════════════════════
+
+@app.before_request
+def _texts_begin():
+    # ประโยคที่ผู้ใช้แก้ (doc_texts) — อ่านเฉพาะคำขอที่คีย์ถูกต้อง ; คีย์ผิด route ตอบ 401 เองตามเดิม
+    ok = request.method == 'POST' and _check_key() is None
+    doc_texts.begin(request.path, request.get_json(silent=True) if ok else None)
+
+
+@app.after_request
+def _texts_end(resp):
+    used = doc_texts.listed()
+    if used and resp.status_code == 200 and resp.is_json:
+        resp.set_data(json.dumps(dict(resp.get_json(), texts=used), ensure_ascii=False))
+    return resp
+
 
 @app.route('/health')
 def health():

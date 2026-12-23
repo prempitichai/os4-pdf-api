@@ -14,6 +14,7 @@ hr_doc_layout.py — โครงหน้าร่วมของ "หนัง
 
 import re
 
+from doc_texts import S
 from template_utils import (
     BODY_PT, TITLE_PT, SMALL_PT, th_pt, lh as lh_ratio, font_face_css, page_head_css, merge_on_template, checkbox_svg,
     justify_css, justify_html, nowrap_tokens
@@ -157,7 +158,7 @@ def checkbox(checked):
 
 
 def option(checked, text):
-    return '<div class="opt">' + checkbox(checked) + esc(text) + '</div>'
+    return '<div class="opt">' + checkbox(checked) + S(text, text) + '</div>'
 
 
 _LIST_RE = re.compile(r'^(?:\d{1,3}[.)]|\(\d{1,3}\)|[-•*]|[ก-ฮ][.)])\s+')
@@ -197,7 +198,7 @@ def fields(rows):
         for item in row:
             label, value = item[0], item[1]
             width = (' style="width:%s"' % item[2]) if len(item) > 2 and item[2] else ''
-            h += '<td class="lbl">%s</td><td class="val"%s>%s</td>' % (esc(label), width, esc(value) or '&nbsp;')
+            h += '<td class="lbl">%s</td><td class="val"%s>%s</td>' % (S(label, label), width, esc(value) or '&nbsp;')
         h += '</tr></table>'
     return h + '</div>'
 
@@ -248,14 +249,15 @@ def field_grid(rows, width=_CONTENT_MM):
             n = edges.index(round(b, 2)) - edges.index(round(a, 2))
             cs = (' colspan="%d"' % n) if n > 1 else ''
             if kind == 'lbl':
-                h += '<td class="lbl"%s>%s</td>' % (cs, esc(text))
+                h += '<td class="lbl"%s>%s</td>' % (cs, S(text, text))
             else:
                 h += '<td class="val"%s>%s</td>' % (cs, esc(text) or '&nbsp;')
         h += '</tr>'
     return h + '</table></div>'
 
 
-SEAL_HTML = '<div class="seal"><span>ประทับตรา<br>บริษัท</span></div>'
+def _seal():
+    return '<div class="seal"><span>%s</span></div>' % S('seal', 'ประทับตรา\nบริษัท')
 
 
 SEAL = 'seal'   # ตำแหน่งที่ประทับตราในแถวของ signatures()
@@ -266,12 +268,12 @@ def _sign_cell(c, colspan=False):
     if not c:
         return td + '</td>'
     if c == SEAL:
-        return td + SEAL_HTML + '</td>'
+        return td + _seal() + '</td>'
     role, name, beside = (tuple(c) + (False,))[:3]   # beside = ตราอยู่ขวาช่องนี้
     # ไม่มีชื่อ → วงเล็บพร้อมเส้นประให้เขียนชื่อเอง
     nm = '<div class="sg-name">(%s)</div>' % (esc(name) if str(name or '').strip() else '<span class="bl"></span>')
-    return (td + '<div class="sg%s"><div class="sg-row"><span class="sg-pre">ลงชื่อ</span><span class="sg-line"></span></div>'
-            '%s<div class="sg-role">%s</div>%s</div></td>' % (' sg-seal' if beside else '', nm, esc(role), SEAL_HTML if beside else ''))
+    return (td + '<div class="sg%s"><div class="sg-row"><span class="sg-pre">%s</span><span class="sg-line"></span></div>'
+            '%s<div class="sg-role">%s</div>%s</div></td>' % (' sg-seal' if beside else '', S('ลงชื่อ', 'ลงชื่อ'), nm, S(role, role), _seal() if beside else ''))
 
 
 def signatures(rows):
@@ -333,7 +335,7 @@ def document(title, body_html, doc_number='', compact=False, frame=None):
     """เอกสารเต็ม: ชื่อเอกสาร + เนื้อหา (มี/ไม่มีเส้นกรอบตาม FRAME)"""
     return ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>%s</style></head><body>'
             '<div class="frame"><div class="band">%s</div>%s</div></body></html>'
-            % (build_css(doc_number, compact, frame), esc(title), _justify_blocks(body_html)))
+            % (build_css(doc_number, compact, frame), S(title, title), _justify_blocks(body_html)))
 
 
 # ซ้อนเนื้อหาทุกหน้าบนหัวกระดาษของบริษัท — ตัวเดียวกับที่หนังสืออื่นใช้ (template_utils.merge_on_template)

@@ -25,6 +25,7 @@ from reportlab.pdfgen import canvas
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
+from doc_texts import L
 from template_utils import th_pt, wrap_text, company_name
 
 logger = logging.getLogger(__name__)
@@ -160,6 +161,11 @@ def _tbe():
     n = datetime.now()
     return f"{n.day:02d}/{n.month:02d}/{n.year + 543}"
 
+def _th(cv, x, y, text, f, s, c, a, w):
+    """หัวคอลัมน์ — ผู้ใช้แก้ให้ยาวกว่าช่อง → ย่อตัวอักษรให้พอดี (w = ความกว้างช่อง)"""
+    _tx(cv, x, y, text, f, min(s, s * (w - 3) / max(cv.stringWidth(text, f, s), 1)), c, a)
+
+
 def _tx(c, x, y, t, f=F, s=None, co=CT, a='left'):
     """วาดข้อความ — ขนาดเริ่มต้น = S14 (TH Sarabun New 14 แบบ Word)"""
     s = S14 if s is None else s
@@ -244,15 +250,15 @@ def _company_header(cv, data, y, color):
     _tx(cv, pw/2, y, _co(data, 'companyName'), FB, S16, color, 'center'); y -= 14
     en = _co(data, 'companyNameEn')
     if en != '-':
-        _tx(cv, pw/2, y, f"{en} (สำนักงานใหญ่)", F, S12, CM, 'center'); y -= 10
+        _tx(cv, pw/2, y, L('{ชื่ออังกฤษ} (สำนักงานใหญ่)', {'ชื่ออังกฤษ': en}), F, S12, CM, 'center'); y -= 10
     adr = _co(data, 'address')
     if adr != '-':
         _tx(cv, pw/2, y, adr, F, S12, CL, 'center'); y -= 10
     # ช่องที่ไม่มีข้อมูล (เช่น แฟกซ์) ไม่พิมพ์ — เดิมพิมพ์ "แฟกซ์: -"
     inf = '  '.join(x for x in (
-        f"โทร. {_co(data, 'phone')}" if _co(data, 'phone') != '-' else '',
-        f"แฟกซ์: {_co(data, 'fax')}" if _co(data, 'fax') != '-' else '',
-        f"เลขประจำตัวผู้เสียภาษี: {_co(data, 'taxId')}" if _co(data, 'taxId') != '-' else '') if x)
+        L('โทร. {โทรศัพท์}', {'โทรศัพท์': _co(data, 'phone')}) if _co(data, 'phone') != '-' else '',
+        L('แฟกซ์: {แฟกซ์}', {'แฟกซ์': _co(data, 'fax')}) if _co(data, 'fax') != '-' else '',
+        L('เลขประจำตัวผู้เสียภาษี: {เลขผู้เสียภาษี}', {'เลขผู้เสียภาษี': _co(data, 'taxId')}) if _co(data, 'taxId') != '-' else '') if x)
     _tx(cv, pw/2, y, inf, F, S12, CL, 'center')
     return y
 
@@ -299,7 +305,7 @@ def _lg_draw(cv, data, items, tp):
     def footer():
         _ln(cv, ML, MB+10, pw-MR, MB+10, CB2, 0.3)
         _tx(cv, pw/2, MB+2,
-            f"Request Approve LG — Contract Tracker Pro  |  Generated: {_tbe()}  |  หน้า {st['page']}/{tp or st['page']}",
+            f"{L('Request Approve LG — Contract Tracker Pro')}  |  Generated: {_tbe()}  |  หน้า {st['page']}/{tp or st['page']}",
             F, S8, CL, 'center')
 
     def table_header(y):
@@ -312,7 +318,7 @@ def _lg_draw(cv, data, items, tp):
             hx = (cx + w/2 if ha == 'center' else
                   cx + 3   if ha == 'left'   else
                   cx + w - 3)
-            _tx(cv, hx, y - hdr_h + 7, hd, FB, S14, CH, ha)
+            _th(cv, hx, y - hdr_h + 7, L(hd), FB, S14, CH, ha, w)
             cx += w
         cx = tx
         for w in cw:
@@ -327,7 +333,7 @@ def _lg_draw(cv, data, items, tp):
         cv.setPageSize(landscape(A4))
         st['page'] += 1; st['rows'] = 0
         y = ph - MT
-        _tx(cv, ML, y, 'Request Approve LG (ต่อ)', FB, S14, CH)
+        _tx(cv, ML, y, L('Request Approve LG (ต่อ)'), FB, S14, CH)
         _tx(cv, pw-MR, y, f"หน้า {st['page']}/{tp or st['page']}", F, S8, CL, 'right')
         y -= 6
         _ln(cv, ML, y, pw-MR, y, CB, 0.5); y -= 14
@@ -337,20 +343,20 @@ def _lg_draw(cv, data, items, tp):
     cv.setPageSize(landscape(A4))
     y = _company_header(cv, data, ph - MT, CH) - 14
     _ln(cv, ML, y, pw-MR, y, CH, 1.2); y -= 16
-    _tx(cv, pw/2, y, 'Request Approve LG (ขออนุมัติหนังสือค้ำประกัน)', FB, S16, CH, 'center'); y -= 9
+    _tx(cv, pw/2, y, L('Request Approve LG (ขออนุมัติหนังสือค้ำประกัน)'), FB, S16, CH, 'center'); y -= 9
     _ln(cv, ML, y, pw-MR, y, CH, 1.2); y -= 17
 
     c1 = ML; c2 = pw/2 + 10
-    w1 = max(sw('Date :', FB), sw('จำนวนรายการ :', FB)) + 8          # ค่าเริ่มหลังป้ายที่ยาวที่สุด (เดิมป้ายทับค่า)
-    w2 = max(sw('Create LG By :', FB), sw('รวมวงเงินทั้งหมด :', FB)) + 8
-    _tx(cv, c1, y, 'Date :', FB, S14, CM)
+    w1 = max(sw(L('Date :'), FB), sw(L('จำนวนรายการ :'), FB)) + 8          # ค่าเริ่มหลังป้ายที่ยาวที่สุด (เดิมป้ายทับค่า)
+    w2 = max(sw(L('Create LG By :'), FB), sw(L('รวมวงเงินทั้งหมด :'), FB)) + 8
+    _tx(cv, c1, y, L('Date :'), FB, S14, CM)
     _tx(cv, c1 + w1, y, _s(data.get('date', _tbe())), F, S14, CT)
-    _tx(cv, c2, y, 'Create LG By :', FB, S14, CM)
+    _tx(cv, c2, y, L('Create LG By :'), FB, S14, CM)
     _tx(cv, c2 + w2, y, _s(data.get('createdBy'), ''), F, S14, CT); y -= LINE
-    _tx(cv, c1, y, 'จำนวนรายการ :', FB, S14, CM)
-    _tx(cv, c1 + w1, y, f"{len(items)} รายการ", F, S14, CT)
-    _tx(cv, c2, y, 'รวมวงเงินทั้งหมด :', FB, S14, CM)
-    _tx(cv, c2 + w2, y, f"{_fm(tot_amt)} บาท", FB, S14, CA); y -= 12
+    _tx(cv, c1, y, L('จำนวนรายการ :'), FB, S14, CM)
+    _tx(cv, c1 + w1, y, L('{จำนวน} รายการ', {'จำนวน': len(items)}), F, S14, CT)
+    _tx(cv, c2, y, L('รวมวงเงินทั้งหมด :'), FB, S14, CM)
+    _tx(cv, c2 + w2, y, L('{ยอดเงิน} บาท', {'ยอดเงิน': _fm(tot_amt)}), FB, S14, CA); y -= 12
     st['y'] = table_header(y)
 
     # ── DATA ROWS ──
@@ -390,9 +396,9 @@ def _lg_draw(cv, data, items, tp):
         if urg:
             _rc(cv, cx + (cw[4]-30)/2, ty1-3.5, 30, 13,
                 fi=HexColor('#ffebee'), st=HexColor('#ef9a9a'), sw=0.3, r=2)
-            _tx(cv, cx + cw[4]/2, ty1, 'ด่วน', FB, S14, CR, 'center')
+            _tx(cv, cx + cw[4]/2, ty1, L('ด่วน'), FB, S14, CR, 'center')
         else:
-            _tx(cv, cx + cw[4]/2, ty1, 'ปกติ', F,  S14, CM, 'center')
+            _tx(cv, cx + cw[4]/2, ty1, L('ปกติ'), F,  S14, CM, 'center')
         cx += cw[4]
 
         _tx(cv, cx + 3, ty1, _s(item.get('start'), '-'), F, S14, CT); cx += cw[5]
@@ -407,20 +413,20 @@ def _lg_draw(cv, data, items, tp):
     y = st['y']
     th = 20; ty = y - th
     _rc(cv, tx, ty, CW, th, fi=CBG2, st=CB, sw=0.5)
-    _tx(cv, tx + sum(cw[:8]) - 5,  ty + 6, 'รวมทั้งหมด',  FB, S14, CH, 'right')
+    _tx(cv, tx + sum(cw[:8]) - 5,  ty + 6, L('รวมทั้งหมด'),  FB, S14, CH, 'right')
     _tx(cv, tx + sum(cw[:9]) - 3,  ty + 6, _fm(tot_amt),  FB, S14, CH, 'right')
     _tx(cv, tx + sum(cw[:10]) - 3, ty + 6, _fm(tot_fee),  FB, S14, CH, 'right')
     y = ty - 8
 
     # ── Grand total box ──
     _rc(cv, ML + CW*0.5, y-24, CW*0.5, 24, fi=CBG2, st=CB2, sw=0.3, r=4)
-    _tx(cv, pw-MR-8, y-16, f"Total Fee : {_fm(tot_fee)} บาท", FB, S16, CP, 'right')
+    _tx(cv, pw-MR-8, y-16, L('Total Fee : {ค่าธรรมเนียมรวม} บาท', {'ค่าธรรมเนียมรวม': _fm(tot_fee)}), FB, S16, CP, 'right')
     y -= 34
 
     # ── หมายเหตุ ──
     if note_lines:
         y -= 4
-        _tx(cv, ML, y, 'หมายเหตุ :', FB, S14, CM); y -= LINE
+        _tx(cv, ML, y, L('หมายเหตุ :'), FB, S14, CM); y -= LINE
         for ln in note_lines:
             _tx(cv, ML + 5, y, ln, F, S14, CT); y -= LINE
         y -= 2
@@ -428,10 +434,10 @@ def _lg_draw(cv, data, items, tp):
     # ── Signature ──
     y -= 8; sgw = CW / 2 - 15
     for sx, lbl in [(ML, 'ผู้ขอ (Requested By)'), (ML + sgw + 30, 'ผู้อนุมัติ (Approved By)')]:
-        _tx(cv, sx, y, lbl, FB, S14, CM)
+        _tx(cv, sx, y, L(lbl), FB, S14, CM)
         _ln(cv, sx, y-30, sx+sgw-10, y-30, CB, 0.5, (2, 2))
-        _tx(cv, sx, y-43, 'ลงชื่อ ...................................', F, S14, CL)
-        _tx(cv, sx, y-57, 'วันที่ ......../........./............',    F, S14, CL)
+        _tx(cv, sx, y-43, L('ลงชื่อ ...................................'), F, S14, CL)
+        _tx(cv, sx, y-57, L('วันที่ ......../........./............'),    F, S14, CL)
 
     footer()
     return st['page']
@@ -494,25 +500,22 @@ def _pc_draw(cv, data, items, tp):
         _ln(cv, ML, MB+10, pw-MR, MB+10, CB2, 0.3)
         pg = f"  |  หน้า {st['page']}/{tp or st['page']}" if (tp or st['page']) > 1 else ''
         _tx(cv, pw/2, MB+2,
-            f"เอกสารขออนุมัติเบิกจ่ายเงินสดย่อย (Petty Cash) — Contract Tracker Pro  |  Generated: {_tbe()}{pg}",
+            f"{L('เอกสารขออนุมัติเบิกจ่ายเงินสดย่อย (Petty Cash) — Contract Tracker Pro')}  |  Generated: {_tbe()}{pg}",
             F, S8, CL, 'center')
 
     def table_header(y):
         _rc(cv, tx, y-hdr_h, CW, hdr_h, fi=CP, st=CP, sw=0.5)
-        hds = [
-            ('ลำดับ',), ('รหัสงาน',), ('รายการ',), ('เลขที่เอกสาร',),
-            ('รายจ่ายก่อน', 'หักภาษี'),
-            ('ภาษีซื้อ',),
-            ('ภาษีหัก ณ', f'ที่จ่าย ({wht_rate}%)' if wht_rate else 'ที่จ่าย'),
-            ('จำนวนเงิน', 'สุทธิ')
-        ]
+        hds = [L(t, {'อัตรา': wht_rate}) for t in (
+            'ลำดับ', 'รหัสงาน', 'รายการ', 'เลขที่เอกสาร', 'รายจ่ายก่อน\nหักภาษี', 'ภาษีซื้อ',
+            'ภาษีหัก ณ\nที่จ่าย' + (' ({อัตรา}%)' if wht_rate else ''), 'จำนวนเงิน\nสุทธิ')]
         cx = tx
         for ht, w in zip(hds, pcw):
-            if len(ht) == 2:
-                _tx(cv, cx + w/2, y - 12,        ht[0], FB, S14, white, 'center')
-                _tx(cv, cx + w/2, y - hdr_h + 6, ht[1], FB, S14, white, 'center')
+            ht = ht.split('\n')
+            if len(ht) > 1:
+                _th(cv, cx + w/2, y - 12,        ht[0], FB, S14, white, 'center', w)
+                _th(cv, cx + w/2, y - hdr_h + 6, ' '.join(ht[1:]), FB, S14, white, 'center', w)
             else:
-                _tx(cv, cx + w/2, y - hdr_h + 12, ht[0], FB, S14, white, 'center')
+                _th(cv, cx + w/2, y - hdr_h + 12, ht[0], FB, S14, white, 'center', w)
             cx += w
         return y - hdr_h
 
@@ -522,7 +525,7 @@ def _pc_draw(cv, data, items, tp):
         cv.setPageSize(landscape(A4))
         st['page'] += 1; st['rows'] = 0
         y = ph - MT
-        _tx(cv, ML, y, 'เอกสารขออนุมัติเบิกจ่าย เงินสดย่อย ( Petty Cash ) (ต่อ)', FB, S14, CP)
+        _tx(cv, ML, y, L('เอกสารขออนุมัติเบิกจ่าย เงินสดย่อย ( Petty Cash ) (ต่อ)'), FB, S14, CP)
         _tx(cv, pw-MR, y, f"หน้า {st['page']}/{tp or st['page']}", F, S8, CL, 'right')
         y -= 6
         _ln(cv, ML, y, pw-MR, y, CB, 0.5); y -= 14
@@ -564,37 +567,37 @@ def _pc_draw(cv, data, items, tp):
 
     # ── TITLE ──
     _rc(cv, ML, y-18, CW, 18, fi=CBG, st=CB2, sw=0.3, r=3)
-    _tx(cv, pw/2, y-13, 'เอกสารขออนุมัติเบิกจ่าย เงินสดย่อย ( Petty Cash )', FB, S16, CP, 'center')
+    _tx(cv, pw/2, y-13, L('เอกสารขออนุมัติเบิกจ่าย เงินสดย่อย ( Petty Cash )'), FB, S16, CP, 'center')
     y -= 30
 
     # ── INFO SECTION ──
-    lbl = 'จ่ายให้ บมจ./บจก./หจก./หสม./บุคคลธรรมดา'
+    lbl = L('จ่ายให้ บมจ./บจก./หจก./หสม./บุคคลธรรมดา')
     _tx(cv, ML, y, lbl, FB, S14, CM)
     vx = ML + sw(lbl, FB) + 8
     _tx(cv, vx, y, _trunc(cv, payee if payee != '-' else '', F, S14, pw - MR - vx - 2), F, S14, CT)
     _ln(cv, vx - 2, y-3, pw-MR, y-3, CB, 0.5, (1, 2)); y -= 17
 
-    _tx(cv, ML, y, 'ชำระโดย', FB, S14, CM)
-    cbx = ML + sw('ชำระโดย', FB) + 8
+    _tx(cv, ML, y, L('ชำระโดย'), FB, S14, CM)
+    cbx = ML + sw(L('ชำระโดย'), FB) + 8
     _rc(cv, cbx, y-2, 10, 10, st=CH, sw=0.5)
     if pay_method == 'cheque':
         _tick(cv, cbx, y-2, 10, CP)
-    _tx(cv, cbx+14, y, 'เช็ค', F, S14, CT)
+    _tx(cv, cbx+14, y, L('เช็ค'), F, S14, CT)
 
-    cbx2 = cbx + 14 + sw('เช็ค') + 14
+    cbx2 = cbx + 14 + sw(L('เช็ค')) + 14
     _rc(cv, cbx2, y-2, 10, 10, st=CH, sw=0.5)
     if pay_method == 'cash':
         _tick(cv, cbx2, y-2, 10, CP)
-    _tx(cv, cbx2+14, y, 'เงินสด', F, S14, CT)
+    _tx(cv, cbx2+14, y, L('เงินสด'), F, S14, CT)
 
-    dlx = cbx2 + 14 + sw('เงินสด') + 24
-    _tx(cv, dlx, y, 'ลงวันที่', FB, S14, CM)
-    dvx = dlx + sw('ลงวันที่', FB) + 8
+    dlx = cbx2 + 14 + sw(L('เงินสด')) + 24
+    _tx(cv, dlx, y, L('ลงวันที่'), FB, S14, CM)
+    dvx = dlx + sw(L('ลงวันที่'), FB) + 8
     _tx(cv, dvx, y, pay_date, F, S14, CT)
     _ln(cv, dvx - 2, y-3, dvx + 90, y-3, CB, 0.5, (1, 2))
     rlx = dvx + 104
-    _tx(cv, rlx, y, 'เลขที่', FB, S14, CM)
-    rvx = rlx + sw('เลขที่', FB) + 8
+    _tx(cv, rlx, y, L('เลขที่'), FB, S14, CM)
+    rvx = rlx + sw(L('เลขที่'), FB) + 8
     _tx(cv, rvx, y, _trunc(cv, doc_ref if doc_ref != '-' else '', F, S14, pw - MR - rvx - 2), F, S14, CT)
     _ln(cv, rvx - 2, y-3, pw-MR, y-3, CB, 0.5, (1, 2))
     y -= 17
@@ -603,12 +606,12 @@ def _pc_draw(cv, data, items, tp):
     cn = _s(data.get('contractName'), '')
     ci = _s(data.get('contractId'),   '')
     if cn and cn != '-':
-        _tx(cv, ML, y, 'สัญญา :', FB, S14, CM)
-        cvx = ML + sw('สัญญา :', FB) + 8
+        _tx(cv, ML, y, L('สัญญา :'), FB, S14, CM)
+        cvx = ML + sw(L('สัญญา :'), FB) + 8
         idx = pw/2 + 60
         _tx(cv, cvx, y, _trunc(cv, cn, F, S14, idx - cvx - 14), F, S14, CT)
-        _tx(cv, idx, y, 'เลขที่สัญญา :', FB, S14, CM)
-        ivx = idx + sw('เลขที่สัญญา :', FB) + 8
+        _tx(cv, idx, y, L('เลขที่สัญญา :'), FB, S14, CM)
+        ivx = idx + sw(L('เลขที่สัญญา :'), FB) + 8
         _tx(cv, ivx, y, _trunc(cv, ci if ci != '-' else '', F, S14, pw - MR - ivx - 2), F, S14, CT)
         y -= 16
     y -= 2
@@ -640,7 +643,7 @@ def _pc_draw(cv, data, items, tp):
     y = st['y']
     tth = 22; tty = y - tth
     _rc(cv, tx, tty, CW, tth, fi=CBG2, st=CB, sw=0.5)
-    _tx(cv, tx + sum(pcw[:4])/2, tty+7, 'รวมทั้งหมด',          FB, S14, CP, 'center')
+    _tx(cv, tx + sum(pcw[:4])/2, tty+7, L('รวมทั้งหมด'),          FB, S14, CP, 'center')
     _tx(cv, tx + sum(pcw[:5])-3, tty+7, _fm(ta) if ta else '', FB, S14, CP, 'right')
     _tx(cv, tx + sum(pcw[:6])-3, tty+7, _fm(tv) if tv else '', FB, S14, CP, 'right')
     _tx(cv, tx + sum(pcw[:7])-3, tty+7, _fm(tw) if tw else '', FB, S14, CP, 'right')
@@ -650,7 +653,7 @@ def _pc_draw(cv, data, items, tp):
     # ── Grand total box ──
     _rc(cv, ML + CW*0.45, y-24, CW*0.55, 24, fi=CBG2, st=CB2, sw=0.3, r=4)
     _tx(cv, pw-MR-8, y-16,
-        f"จำนวนเงินสุทธิ : {_fm(tn) if tn else '-'} บาท",
+        L('จำนวนเงินสุทธิ : {ยอดสุทธิ} บาท', {'ยอดสุทธิ': _fm(tn) if tn else '-'}),
         FB, S16, CG, 'right')
     if net_text:
         _tx(cv, pw-MR-8, y-38, f"({net_text})", F, S14, CG, 'right')
@@ -666,13 +669,14 @@ def _pc_draw(cv, data, items, tp):
         ('ผู้อนุมัติ',  data.get('approver',  '')),
     ]
     for si, (lbl, name) in enumerate(sigs):
+        lbl = L(lbl)
         sx = ML if si % 2 == 0 else ML + sgw + 30
         sy = y  if si < 2      else y - SIG_H
         _tx(cv, sx, sy, lbl, FB, S14, CM)
         if name:
             _tx(cv, sx + sw(lbl, FB) + 10, sy, _s(name, ''), F, S14, CT)
         _ln(cv, sx, sy-27, sx+sgw-10, sy-27, CB, 0.5, (2, 2))
-        _tx(cv, sx, sy-40, 'ลงชื่อ ...........................  วันที่ ......../........./............', F, S14, CL)
+        _tx(cv, sx, sy-40, L('ลงชื่อ ...........................  วันที่ ......../........./............'), F, S14, CL)
 
     footer()
     return st['page']

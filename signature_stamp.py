@@ -32,6 +32,7 @@ VERSION: v6 (22/04/69)
 
 import os
 import base64
+from doc_texts import S
 import logging
 
 logger = logging.getLogger(__name__)
@@ -158,8 +159,8 @@ def _img_to_base64_uri(path):
 #   ลายเซ็น: กว้างตามทะเบียน (55 มม.) ปลายทับเส้นลงชื่อ ; ตรา: กว้างตามทะเบียน (70 มม.)
 #   ที่ประทับตรา: มีตรา = รูปตรา ; ไม่มี = วงกลมเส้นประ "ประทับตราบริษัท" (แบบหนังสือมอบอำนาจ)
 # ═══════════════════════════════════════════════════════════════
-SEAL_PLACEHOLDER_HTML = ('<div class="seal" style="width:30mm; height:30mm; border:0.8pt dashed #888; border-radius:50%; display:flex; align-items:center; '
-                         'justify-content:center; text-align:center; color:#888; font-size:12pt; line-height:1.2; margin:0 auto;"><span>ประทับตรา<br>บริษัท</span></div>')   # ใช้ได้ทุกแบบเอกสาร (ไม่พึ่ง CSS ของแต่ละแบบ)
+_SEAL_PLACEHOLDER = ('<div class="seal" style="width:30mm; height:30mm; border:0.8pt dashed #888; border-radius:50%; display:flex; align-items:center; '
+                     'justify-content:center; text-align:center; color:#888; font-size:12pt; line-height:1.2; margin:0 auto;"><span>%s</span></div>')   # ใช้ได้ทุกแบบเอกสาร (ไม่พึ่ง CSS ของแต่ละแบบ)
 # ข้อความห่อด้วย <span> (2026-12-16) — ข้อความตรงในกล่อง flex ถูก WeasyPrint วาง "ประทับตรา" กับ "บริษัท" เรียงกันบรรทัดเดียว
 
 
@@ -183,7 +184,7 @@ def stamp_img_html(key):
 
 def seal_html(stamp_key=None, placeholder=True):
     """ที่ประทับตราบริษัท: รูปตรา (ถ้ามี) หรือวงกลมเส้นประ"""
-    return stamp_img_html(stamp_key) or (SEAL_PLACEHOLDER_HTML if placeholder else '')
+    return stamp_img_html(stamp_key) or (_SEAL_PLACEHOLDER.replace('%s', S('seal', 'ประทับตรา\nบริษัท')) if placeholder else '')
 
 
 def build_sig_closing_with_image(signer, position='',
@@ -252,7 +253,7 @@ def build_sig_closing_with_image(signer, position='',
 <div class="sig-closing" style="margin-top:10mm; page-break-inside:avoid;">
   <div style="text-align:right; padding-right:18mm; margin-bottom:4mm;
               font-size:inherit;">
-    ขอแสดงความนับถือ
+    {S('closing', 'ขอแสดงความนับถือ')}
   </div>
   <table style="width:100%; border-collapse:collapse;">
     <tr>

@@ -15,6 +15,7 @@ generate_bg_withdraw.py — ใช้ template_utils shared module
 """
 
 import base64, logging
+from doc_texts import S
 from flask import request, jsonify
 from template_utils import (
     merge_on_template, html_to_pdf, build_css, build_html,
@@ -73,9 +74,8 @@ def generate_bg_withdraw():
         docnum     = _esc(docnum_raw)
         doc_date   = _esc(data.get('docDate', '') or '')
         entity     = data.get('entity') or {}
-        ename      = _esc((entity.get('name') or company_name(entity_key)))
-        eshort     = ename
         entity_key = str(data.get('entityKey', '') or '')
+        ename      = _esc((entity.get('name') or company_name(entity_key)))
 
         # ★ v4 — รับ signature + stamp keys (optional)
         # ── signatureKey: เช่น 'pitichai' | None = ไม่ใส่
@@ -98,19 +98,17 @@ def generate_bg_withdraw():
         co_p  = _name(data.get('company', '') or '')
         # ชื่อสัญญาที่ขึ้นต้นด้วย "สัญญา" อยู่แล้ว ไม่พิมพ์คำซ้ำ (เดิมได้ "ได้ทำสัญญาสัญญาจ้าง…")
         cname_p = cname[len('สัญญา'):] if cname.startswith('สัญญา') and len(cname) > len('สัญญา') else cname
-        p1 = (f'ตามที่{ent_p} ได้ทำสัญญา{cname_p} '
-              f'ฉบับเลขที่ {_esc(cid)} ลงวันที่ {cdate} กับ {co_p} นั้น')
-        p2 = (f'บัดนี้{ent_p} ได้ทำงานสำเร็จเสร็จสิ้นเป็นที่เรียบร้อยแล้วตาม'
-              f'สัญญาดังกล่าว บริษัทฯ จึงใคร่ขอคืนหนังสือค้ำประกันเลขที่ {bgn} '
-              f'ลงวันที่ {bgd} มูลค่าค้ำประกัน {bgv} บาท')
-        p3 = ('ทางบริษัทฯ หวังเป็นอย่างยิ่งว่าจะได้รับความกรุณาจากท่าน '
-              'และขอบคุณล่วงหน้ามา ณ ที่นี้')
+        p1 = S('p1', 'ตามที่{บริษัท} ได้ทำสัญญา{ชื่อสัญญา} ฉบับเลขที่ {เลขที่สัญญา} ลงวันที่ {วันที่ลงนาม} กับ {คู่สัญญา} นั้น',
+               {'บริษัท': ent_p, 'ชื่อสัญญา': cname_p, 'เลขที่สัญญา': _esc(cid), 'วันที่ลงนาม': cdate, 'คู่สัญญา': co_p})
+        p2 = S('p2', 'บัดนี้{บริษัท} ได้ดำเนินงานตามสัญญาสำเร็จเสร็จสิ้นเป็นที่เรียบร้อยแล้วตามสัญญาดังกล่าว บริษัทฯ จึงใคร่ขอคืนหนังสือค้ำประกันเลขที่ {เลขที่ BG} ลงวันที่ {วันที่ออก BG} มูลค่าค้ำประกัน {มูลค่า BG} บาท',
+               {'บริษัท': ent_p, 'เลขที่ BG': bgn, 'วันที่ออก BG': bgd, 'มูลค่า BG': bgv})
+        p3 = S('p3', 'ทางบริษัทฯ หวังเป็นอย่างยิ่งว่าจะได้รับความกรุณาจากท่าน และขอบคุณล่วงหน้ามา ณ ที่นี้')
 
         custom_body = str(data.get('withdrawBody', '') or '').strip()
         if custom_body:
             paras = [_esc(p.strip()) for p in custom_body.split('\n') if p.strip()]
         else:
-            paras = [p1, p2, p3]
+            paras = [p for p in '<br>'.join([p1, p2, p3]).split('<br>') if p.strip()] or ['']   # ขึ้นบรรทัดใหม่ในประโยค = ย่อหน้าใหม่
 
         para_html = [f'  <p class="para">{justify_html(p)}</p>' for p in paras]
 
@@ -133,11 +131,11 @@ def generate_bg_withdraw():
 
         css = build_css(doc_number=docnum_raw)
         page = f"""<div class="page">
-  <div class="doc-number">เลขที่ {docnum}</div>
-  <div class="title">หนังสือแจ้งขอถอนหลักประกันสัญญา</div>
-  <div class="written-at">เขียนที่ {ename}<br>วันที่ {doc_date}</div>
-  <div class="subject-line"><span class="subject-label">เรื่อง</span><span class="subject-value">ขอถอนหลักประกันสัญญา</span></div>
-  <div class="subject-line"><span class="subject-label">เรียน</span><span class="subject-value">{co}</span></div>
+  <div class="doc-number">{S('no', 'เลขที่ {เลขที่หนังสือ}', {'เลขที่หนังสือ': docnum})}</div>
+  <div class="title">{S('title', 'หนังสือแจ้งขอถอนหลักประกันสัญญา')}</div>
+  <div class="written-at">{S('at', 'เขียนที่ {บริษัท}', {'บริษัท': ename})}<br>{S('date', 'วันที่ {วันที่หนังสือ}', {'วันที่หนังสือ': doc_date})}</div>
+  <div class="subject-line"><span class="subject-label">{S('subject.l', 'เรื่อง')}</span><span class="subject-value">{S('subject', 'ขอถอนหลักประกันสัญญา')}</span></div>
+  <div class="subject-line"><span class="subject-label">{S('to.l', 'เรียน')}</span><span class="subject-value">{S('to', '{คู่สัญญา}', {'คู่สัญญา': co})}</span></div>
 {body_html}
   {tail_html}
   <div class="clearfix"></div>

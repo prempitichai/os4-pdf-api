@@ -27,6 +27,7 @@ import os
 import re
 import base64
 import logging
+from doc_texts import S
 from functools import lru_cache
 from io import BytesIO
 from pypdf import PdfReader, PdfWriter
@@ -807,7 +808,7 @@ def merge_on_template(content_bytes, entity_key=''):
 def sig_closing(signer_name, signer_position=''):
     """สร้าง HTML ลายเซ็นแบบ 'ขอแสดงความนับถือ' (หนังสือขอถอน)"""
     return f"""<div class="closing-area">
-    <div class="closing">ขอแสดงความนับถือ</div>
+    <div class="closing">{S('closing', 'ขอแสดงความนับถือ')}</div>
     <div class="sig-block">
       <div class="sig-space"></div>
       <div class="sig-line"></div>

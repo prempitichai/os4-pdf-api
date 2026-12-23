@@ -47,6 +47,7 @@ def _messenger_watermark():
     if not _MSG_WM:
         _MSG_WM.append(fade_png_b64(SCM_WATERMARK_B64, SCM_LOGO_B64))
     return _MSG_WM[0]
+from doc_texts import L
 from template_utils import th_pt, th_box, wrap_text
 
 logger = logging.getLogger(__name__)
@@ -398,13 +399,13 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     hdr_text_y = h_bot + (HEADER_H - BOX_T) / 2
     cv.setFont(FB, FS_TBL); cv.setFillColor(C_ACCENT)
 
-    lbl_n = 'ลำดับ'
+    lbl_n = L('ลำดับ')
     nw = cv.stringWidth(lbl_n, FB, FS_TBL)
     cv.drawString(LX + (COL_NUM - LX - nw) / 2, hdr_text_y, lbl_n)
 
-    cv.drawString(COL_NUM + 6, hdr_text_y, 'รายการเอกสาร')
+    cv.drawString(COL_NUM + 6, hdr_text_y, L('รายการเอกสาร'))
 
-    lbl_q = 'จำนวน (ฉบับ)'
+    lbl_q = L('จำนวน (ฉบับ)')
     qw = cv.stringWidth(lbl_q, FB, FS_TBL)
     cv.drawString(COL_QTY + (RX - COL_QTY - qw) / 2, hdr_text_y, lbl_q)
 
@@ -449,7 +450,7 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
             cv.setStrokeColor(HexColor('#e0e0e8')); cv.setLineWidth(0.3)
             cv.line(LX, r_bot, RX, r_bot)
             cv.setFont(FB, FS_TBL); cv.setFillColor(C_ACCENT)
-            cv.drawString(COL_NUM + 6, text_y, 'มีต่อหน้าถัดไปอีก %d รายการ' % left)
+            cv.drawString(COL_NUM + 6, text_y, L('มีต่อหน้าถัดไปอีก {จำนวน} รายการ', {'จำนวน': left}))
         else:
             # empty filler row — แสดง grid เบาๆ เพื่อ fill space
             cv.setStrokeColor(HexColor('#eceeff')); cv.setLineWidth(0.2)
@@ -509,8 +510,8 @@ def _draw_receive_qr(cv, url, size=56):
     dr.add(w)
     renderPDF.draw(dr, cv, LX - 4, Y(14) - size)
     cv.setFont(F, th_pt(9)); cv.setFillColor(HexColor('#555555'))
-    cv.drawString(LX + size, Y(14) - 22, 'สแกนเมื่อได้รับ')
-    cv.drawString(LX + size, Y(14) - 33, 'สิ่งที่นำกลับคืน')
+    cv.drawString(LX + size, Y(14) - 22, L('สแกนเมื่อได้รับ'))
+    cv.drawString(LX + size, Y(14) - 33, L('สิ่งที่นำกลับคืน'))
 
 
 def generate_messenger_pdf(data):
@@ -563,7 +564,7 @@ def generate_messenger_pdf(data):
     # ── Title: t=63 ───────────────────────────────────────────────────────
     cv.setFont(FB, FS_T)
     cv.setFillColor(C)
-    cv.drawCentredString(PW / 2, Y(63), 'ใบสั่งงาน Messenger & Logistic')
+    cv.drawCentredString(PW / 2, Y(63), L('ใบสั่งงาน Messenger & Logistic'))
 
     # Title accent underline
     cv.setStrokeColor(C_ACCENT)
@@ -621,10 +622,10 @@ def generate_messenger_pdf(data):
 
     T_VEH = 168
 
-    _paren_chk(cv, 50, T_VEH, is_car, 'รถยนต์')
-    _paren_chk(cv, 165, T_VEH, is_moto, 'รถมอเตอร์ไซค์')
+    _paren_chk(cv, 50, T_VEH, is_car, L('รถยนต์'))
+    _paren_chk(cv, 165, T_VEH, is_moto, L('รถมอเตอร์ไซค์'))
 
-    _rcol_field(cv, 310, T_VEH, 'เลข PR :', _s(d.get('contractNumber')), RX)
+    _rcol_field(cv, 310, T_VEH, L('เลข PR :'), _s(d.get('contractNumber')), RX)
 
     # ── Urgency: t=216 ───────────────────────────────────────────────────
     urg = d.get('isUrgent') in [True, 'TRUE', 'true', '1']
@@ -633,18 +634,18 @@ def generate_messenger_pdf(data):
 
     T_URG = 190
 
-    _paren_chk(cv, 50, T_URG, urg, 'ด่วน')
-    _paren_chk(cv, 165, T_URG, not urg, 'ไม่ด่วน')
+    _paren_chk(cv, 50, T_URG, urg, L('ด่วน'))
+    _paren_chk(cv, 165, T_URG, not urg, L('ไม่ด่วน'))
 
-    _rcol_field(cv, 310, T_URG, 'วันที่สั่งงาน :', _s(d.get('orderDate', _tbe())), RX)
+    _rcol_field(cv, 310, T_URG, L('วันที่สั่งงาน :'), _s(d.get('orderDate', _tbe())), RX)
 
     # ── วันที่ดำเนินงาน: t=212 (22pt gap) ────────────────────────────────
     T_OPD = 212
-    _rcol_field(cv, 310, T_OPD, 'วันที่ดำเนินงาน :', _s(d.get('operationDate')), RX)
+    _rcol_field(cv, 310, T_OPD, L('วันที่ดำเนินงาน :'), _s(d.get('operationDate')), RX)
 
     # ── ชื่อเจ้าหน้าที่: t=234 ───────────────────────────────────────────
     T_MSG = 234
-    lbl_msg = 'ชื่อเจ้าหน้าที่ (Messenger / Logistic):'
+    lbl_msg = L('ชื่อเจ้าหน้าที่ (Messenger / Logistic):')
     cv.setFont(FB, FS_LBL); cv.setFillColor(C)
     cv.drawString(LX, Y(T_MSG), lbl_msg)
     lw_msg = cv.stringWidth(lbl_msg, FB, FS_LBL)
@@ -666,14 +667,14 @@ def generate_messenger_pdf(data):
     # ── รายละเอียดของงาน: label t=267, table t=280–490 (11 rows) ──────────
     _accent_bar(cv, 267)
     cv.setFont(FB, FS_LBL); cv.setFillColor(C)
-    cv.drawString(LX, Y(267), 'รายละเอียดของงานที่ให้ไปรับ-ส่ง:')
+    cv.drawString(LX, Y(267), L('รายละเอียดของงานที่ให้ไปรับ-ส่ง:'))
     job_items = _with_qty(_split_items(d.get('jobDetail')), d.get('qty'))
     job_done  = _draw_doc_table(cv, job_items, 280, 490)
 
     # ── สิ่งที่นำกลับ: label t=494, table t=507–597 ─────────────────────
     _accent_bar(cv, 494)
     cv.setFont(FB, FS_LBL); cv.setFillColor(C)
-    cv.drawString(LX, Y(494), 'สิ่งที่นำกลับ :')
+    cv.drawString(LX, Y(494), L('สิ่งที่นำกลับ :'))
     _ret_raw  = str(d.get('returnItems') or '')
     ret_items = _with_qty(_split_items(_ret_raw) if '\n' in _ret_raw else _split_csv(_ret_raw))
     ret_done  = _draw_doc_table(cv, ret_items, 507, 597)
@@ -681,17 +682,17 @@ def generate_messenger_pdf(data):
     # ── สถานที่: แบ่งช่องแยก (t=601–677) ────────────────────────────────────
     _accent_bar(cv, 604)
     cv.setFont(FB, FS_LBL); cv.setFillColor(C)
-    cv.drawString(LX, Y(604), 'สถานที่ ส่งงาน-รับงาน:')
+    cv.drawString(LX, Y(604), L('สถานที่ ส่งงาน-รับงาน:'))
 
     # บริษัท / สถานที่ (t=619)
-    _loc_field(cv, LX + 8, 619, 'บริษัท / สถานที่ :',
+    _loc_field(cv, LX + 8, 619, L('บริษัท / สถานที่ :'),
                _s(d.get('locationCompany', d.get('location'))))
 
     # ที่อยู่ (t=640 + overflow t=658) — fallback to old field name 'locationDetail'
     addr_full = _s(d.get('locationAddress', d.get('locationDetail')))
     if addr_full:
         # คำนวณ fit1 ก่อน แล้วส่งแค่ fit1 ไปวาด (ป้องกัน text ซ้อนบน line 1)
-        lw_a = cv.stringWidth('ที่อยู่ :', F, FS_LBL)
+        lw_a = cv.stringWidth(L('ที่อยู่ :'), F, FS_LBL)
         dot_x_a = LX + 8 + lw_a + 4
         mw_a = RX - dot_x_a - 2
         fit1 = addr_full
@@ -703,7 +704,7 @@ def generate_messenger_pdf(data):
             if sp > len(fit1) // 3:
                 fit1 = fit1[:sp]
         rest = addr_full[len(fit1):].lstrip()
-        _loc_field(cv, LX + 8, 640, 'ที่อยู่ :', fit1)
+        _loc_field(cv, LX + 8, 640, L('ที่อยู่ :'), fit1)
         if rest:
             cv.setStrokeColor(HexColor('#d0d4e8')); cv.setLineWidth(0.4)
             cv.line(LX + 8, Y(658) - 2, RX, Y(658) - 2)
@@ -714,19 +715,19 @@ def generate_messenger_pdf(data):
             cv.setFont(F, FS_DAT); cv.setFillColor(CF)
             cv.drawString(LX + 8, Y(658), rest)
     else:
-        _loc_field(cv, LX + 8, 640, 'ที่อยู่ :', '')
+        _loc_field(cv, LX + 8, 640, L('ที่อยู่ :'), '')
 
     # ผู้ติดต่อ / โทร split (t=677) — fallback to old field names
     T_CT = 677
     CT_MID = LX + (RX - LX) * 0.52
-    _loc_field(cv, LX + 8, T_CT, 'ผู้ติดต่อ :',
+    _loc_field(cv, LX + 8, T_CT, L('ผู้ติดต่อ :'),
                _s(d.get('locationContact', d.get('contactPerson'))), end_x=CT_MID - 4)
-    _loc_field(cv, CT_MID + 2, T_CT, 'โทร :',
+    _loc_field(cv, CT_MID + 2, T_CT, L('โทร :'),
                _s(d.get('locationPhone', d.get('contactPhone'))))
 
     if remarks:
-        lw_r = cv.stringWidth('หมายเหตุ :', F, FS_LBL)
-        _loc_field(cv, LX + 8, T_CT + 19, 'หมายเหตุ :',
+        lw_r = cv.stringWidth(L('หมายเหตุ :'), F, FS_LBL)
+        _loc_field(cv, LX + 8, T_CT + 19, L('หมายเหตุ :'),
                    wrap_text(lambda t: cv.stringWidth(t, F, FS_DAT), remarks, RX - (LX + 8 + lw_r + 4) - 4, 1)[0])
 
     # Separator before signature section
@@ -738,13 +739,13 @@ def generate_messenger_pdf(data):
     # ผู้รับเอกสาร: t=712
     T_SIG1 = 712 + SHIFT
     cv.setFont(F, FS_LBL); cv.setFillColor(C)
-    lbl_recv = 'ผู้รับเอกสาร :'
+    lbl_recv = L('ผู้รับเอกสาร :')
     cv.drawString(LX, Y(T_SIG1), lbl_recv)
     lw_recv = cv.stringWidth(lbl_recv, F, FS_LBL)
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
     cv.line(LX + lw_recv + 2, Y(T_SIG1) - 2, SIG_MID - 5, Y(T_SIG1) - 2)
     cv.setLineWidth(1.0)
-    lbl_recv2 = '/วันที่รับเอกสาร'
+    lbl_recv2 = L('/วันที่รับเอกสาร')
     cv.drawString(SIG_MID, Y(T_SIG1), lbl_recv2)
     lw_recv2 = cv.stringWidth(lbl_recv2, F, FS_LBL)
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
@@ -754,7 +755,7 @@ def generate_messenger_pdf(data):
     # ผู้สั่งงาน / วันที่สั่งงาน: t=740
     T_SIG2 = 740 + SHIFT
     cv.setFont(F, FS_LBL); cv.setFillColor(C)
-    lbl_ord = 'ผู้สั่งงาน / วันที่สั่งงาน :'
+    lbl_ord = L('ผู้สั่งงาน / วันที่สั่งงาน :')
     cv.drawString(LX, Y(T_SIG2), lbl_ord)
     lw_ord = cv.stringWidth(lbl_ord, F, FS_LBL)
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
@@ -772,7 +773,7 @@ def generate_messenger_pdf(data):
     # ผู้สั่งงาน / วันที่ดำเนินงานเสร็จสิ้น: t=768
     T_SIG3 = 768 + SHIFT
     cv.setFont(F, FS_LBL); cv.setFillColor(C)
-    lbl_fin = 'ผู้สั่งงาน / วันที่ดำเนินงานเสร็จสิ้น :'
+    lbl_fin = L('ผู้สั่งงาน / วันที่ดำเนินงานเสร็จสิ้น :')
     cv.drawString(LX, Y(T_SIG3), lbl_fin)
     lw_fin = cv.stringWidth(lbl_fin, F, FS_LBL)
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
@@ -786,7 +787,7 @@ def generate_messenger_pdf(data):
     # ผู้อนุมัติ: t=796
     T_SIG4 = 796 + SHIFT
     cv.setFont(F, FS_LBL); cv.setFillColor(C)
-    lbl_apv = 'ผู้อนุมัติ :'
+    lbl_apv = L('ผู้อนุมัติ :')
     cv.drawString(LX, Y(T_SIG4), lbl_apv)
     lw_apv = cv.stringWidth(lbl_apv, F, FS_LBL)
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
@@ -797,22 +798,22 @@ def generate_messenger_pdf(data):
     cv.setFont(F, FS_FOOT); cv.setFillColor(CL)
     cv.drawCentredString(
         PW / 2, 9,
-        f"ใบสั่งงาน Messenger & Logistic — Contract Tracker Pro  |  Generated: {_tbe()}"
+        f"{L('ใบสั่งงาน Messenger & Logistic — Contract Tracker Pro')}  |  Generated: {_tbe()}"
     )
 
     # ── หน้าต่อ: รายการที่ไม่พอตารางหน้าแรก ──
-    rest = [('รายละเอียดของงานที่ให้ไปรับ-ส่ง (ต่อ)', job_items, job_done),
-            ('สิ่งที่นำกลับ (ต่อ)', ret_items, ret_done)]
+    rest = [(L('รายละเอียดของงานที่ให้ไปรับ-ส่ง (ต่อ)'), job_items, job_done),
+            (L('สิ่งที่นำกลับ (ต่อ)'), ret_items, ret_done)]
     while any(done < len(items) for _, items, done in rest):
         cv.showPage()
         cv.setFont(FB, FS_T); cv.setFillColor(C)
-        cv.drawCentredString(PW / 2, Y(63), 'ใบสั่งงาน Messenger & Logistic (ต่อ)')
+        cv.drawCentredString(PW / 2, Y(63), L('ใบสั่งงาน Messenger & Logistic (ต่อ)'))
         cv.setStrokeColor(C_ACCENT); cv.setLineWidth(1.5)
         cv.line(LX + 30, Y(73), RX - 30, Y(73)); cv.setLineWidth(1.0)
         pr = _s(d.get('contractNumber'))
         if pr:
             cv.setFont(F, FS_LBL); cv.setFillColor(C)
-            cv.drawRightString(RX, Y(92), 'เลข PR : ' + pr)
+            cv.drawRightString(RX, Y(92), L('เลข PR :') + ' ' + pr)
         t = 110
         nxt = []
         for title, items, done in rest:
