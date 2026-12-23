@@ -33,6 +33,7 @@ VERSION: v6 (22/04/69)
 import os
 import base64
 from doc_texts import S
+import page_layout
 import logging
 
 logger = logging.getLogger(__name__)
@@ -249,18 +250,21 @@ def build_sig_closing_with_image(signer, position='',
     #   - ซ้าย: ตราประทับ (70mm) — center + vertical-align:middle
     #   - ขวา: ลายเซ็น (55mm, ปลายทับเส้น) + เส้นใต้ + (ชื่อ) + ตำแหน่ง
     # ★ margin-top:10mm → เว้นจากเนื้อหา natural flow
+    # ตั้งค่าหน้ากระดาษ "ช่องลงนาม": ตรากับลายเซ็นใช้คนละครึ่งหน้า จึงเลือกได้ ขวา / ซ้าย (สลับข้างกัน)
+    side = page_layout.choose('sign', ('right', 'left'))
+    stamp_td = f'''<td style="width:50%; vertical-align:middle; text-align:center;
+                 padding:8mm 0 0 0;">
+        {stamp_img}
+      </td>'''
     html = f'''
 <div class="sig-closing" style="margin-top:10mm; page-break-inside:avoid;">
-  <div style="text-align:right; padding-right:18mm; margin-bottom:4mm;
+  <div style="text-align:{side}; padding-{side}:18mm; margin-bottom:4mm;
               font-size:inherit;">
     {S('closing', 'ขอแสดงความนับถือ')}
   </div>
   <table style="width:100%; border-collapse:collapse;">
     <tr>
-      <td style="width:50%; vertical-align:middle; text-align:center;
-                 padding:8mm 0 0 0;">
-        {stamp_img}
-      </td>
+      {stamp_td if side == 'right' else ''}
       <td style="width:50%; vertical-align:bottom; text-align:center;
                  padding:0;">
         {sig_img}
@@ -270,6 +274,7 @@ def build_sig_closing_with_image(signer, position='',
           <div style="color:#444;">{position}</div>
         </div>
       </td>
+      {stamp_td if side == 'left' else ''}
     </tr>
   </table>
 </div>

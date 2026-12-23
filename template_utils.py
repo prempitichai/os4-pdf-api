@@ -479,6 +479,9 @@ def build_css(fonts=None, doc_number=''):
     .para.c3 {{ text-indent: -13mm; padding-left: 31mm; }}
     .para.it {{ text-indent: -8mm;  padding-left: 27mm; }}
     {justify_css('.para')}
+    /* บรรทัดที่ผู้ใช้จัดตำแหน่งเอง (page_layout.line_align) */
+    .para.al {{ text-align: left; text-indent: 0; }} .para.ac {{ text-align: center; text-indent: 0; }} .para.ar {{ text-align: right; text-indent: 0; }}
+    .para.lr {{ display: flex; justify-content: space-between; text-indent: 0; word-spacing: 0; text-align: left; }} .para.lr span + span {{ text-align: right; padding-left: 6mm; }}
     .keep-tail {{ page-break-inside: avoid; }}
     /* ── ลายเซ็น (ขอถอน — ขวา) ── */
     .closing-area {{
@@ -560,9 +563,21 @@ def split_sara_am(html):
 
 
 def html_to_pdf(html):
-    """แปลง HTML string → PDF bytes ด้วย WeasyPrint"""
+    """แปลง HTML string → PDF bytes ด้วย WeasyPrint + การตั้งค่าหน้ากระดาษของผู้ใช้ (page_layout ; ไม่ได้ตั้ง = HTML เดิม)"""
     from weasyprint import HTML
-    return HTML(string=split_sara_am(tight_titles(html))).write_pdf()   # ข้อความนอกย่อหน้าที่จัดชิดขอบ (ตาราง / ช่องลงนาม) — คำนำหน้าติดชื่อ
+    import page_layout
+    html = split_sara_am(tight_titles(html))
+
+    def render(css):
+        return HTML(string=html.replace('</head>', '<style>%s</style></head>' % css, 1) if css else html).render()
+    page_layout.listing()
+    doc = render(page_layout.css())
+    for css in page_layout.fit_css(len(doc.pages)):
+        tighter = render(css)
+        if len(tighter.pages) < len(doc.pages):
+            doc = tighter
+            break
+    return doc.write_pdf()   # ข้อความนอกย่อหน้าที่จัดชิดขอบ (ตาราง / ช่องลงนาม) — คำนำหน้าติดชื่อ
 
 
 def build_html(css, body_html):
@@ -618,6 +633,13 @@ _ENTITY_TEMPLATE_MAP = {
 }
 
 _DEFAULT_TEMPLATE = 'bg_template.pdf'
+_NO_OWN_TEMPLATE = ('fahcloud',)   # ยืมหัวกระดาษบริษัทอื่น
+
+
+def own_template(entity_key):
+    """ไฟล์หัวกระดาษของบริษัทนั้นเอง ; None = ยังไม่มี (เอกสารของบริษัทนี้ใช้หัวกระดาษอื่นแทนอยู่)"""
+    key = str(entity_key or '').lower().strip()
+    return None if key in _NO_OWN_TEMPLATE else _ENTITY_TEMPLATE_MAP.get(key)
 
 
 def resolve_template(entity_key):

@@ -30,8 +30,10 @@ def begin(path='', data=None):
     data = data if isinstance(data, dict) else {}
     texts = data.get('texts')
     _st.doc = _ROUTES.get(path, '')
+    _st.lay = _st.doc or (str(data.get('textDoc') or '') if path == '/generate_meeting_minutes' else '')   # ชนิดเอกสารของ page_layout
+    _st.only = {}
     _st.texts = {str(k): v.replace('\r', '')[:MAX_LEN] for k, v in texts.items() if isinstance(v, str)} if isinstance(texts, dict) else {}
-    _st.used = {} if (_st.doc and data.get('textList')) else None
+    _st.used = {} if (_st.lay and data.get('textList')) else None
 
 
 def listed():
@@ -47,7 +49,7 @@ def _plain(v):
 def _pick(tid, tpl, v, limit=0):
     key = '%s.%s' % (getattr(_st, 'doc', ''), tid)
     used = getattr(_st, 'used', None)
-    if used is not None and key not in used and tpl:
+    if used is not None and key not in used and tpl and getattr(_st, 'doc', ''):
         used[key] = dict({'id': key, 'd': tpl, 'v': {k: _plain(x) for k, x in v.items()}}, **({'m': limit} if limit else {}))
     t = getattr(_st, 'texts', {}).get(key)
     if t is None:

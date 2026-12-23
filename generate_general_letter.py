@@ -48,6 +48,7 @@ import logging
 from datetime import datetime
 from flask import request, jsonify
 from doc_texts import S
+from page_layout import line_align
 from template_utils import (
     merge_on_template, html_to_pdf, build_css, build_html,
     fmt, fmt_date_th, sig_closing, justify_html, para_kind,
@@ -221,11 +222,16 @@ def _build_general_letter_html(data):
     # จัดชิดขอบสองด้านแบบกระจายที่รอยต่อคำไทย (ดู template_utils.justify_html)
     # เลขข้อ / หัวข้อ: จัดเป็นระบบเดียวกับเอกสารนโยบาย (para_kind) — ย่อหน้าธรรมดาเยื้องบรรทัดแรกตามเดิม
     def _para(i, p):
+        side, txt = line_align(p)
+        if side == 'lr':
+            return ('  <div class="gap"></div>\n' if i in gap_before else '') + '  <p class="para lr"><span>%s</span><span>%s</span></p>' % tuple(_esc(x) for x in txt)
+        if side:
+            return ('  <div class="gap"></div>\n' if i in gap_before else '') + f'  <p class="para {side}">{_esc(txt)}</p>'
         cls, num, rest = para_kind(p, paras[i + 1] if i + 1 < len(paras) else '')
         gap = '  <div class="gap"></div>\n' if i in gap_before else ''
         if not cls:
             return f'{gap}  <p class="para">{justify_html(_esc(p))}</p>'
-        return f'{gap}  <p class="para {cls}">{_esc(num)}&nbsp; {justify_html(_esc(rest))}</p>'
+        return f'{gap}  <p class="para {cls}">{_esc(num)}<span class="sp">&nbsp; </span>{justify_html(_esc(rest))}</p>'   # .sp = ช่องว่างไม่ถูกหดแบบ justify (เดิมเลขข้อติดข้อความ)
     para_html = [_para(i, p) for i, p in enumerate(paras)]
     body_html = '\n'.join(para_html)
 

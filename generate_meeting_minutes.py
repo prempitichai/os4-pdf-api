@@ -165,6 +165,10 @@ def _css(doc_number):
     .wn th, .wn td { border-color: #888; font-size: %(small2)spt; padding: 0.6mm 1.6mm; }
     .sig { margin-top: 14mm; page-break-inside: avoid; }
     .sig > div { text-align: center; margin: 16mm 0 0 45%%; position: relative; }
+    /* บรรทัดที่จัดตำแหน่งเองในต้นฉบับ (GAS _policyDocHtml_) ; .lr = ข้อความซ้าย + ขวาในบรรทัดเดียว */
+    .pl { margin: 0 0 1.2mm; } .al { text-align: left; } .ac { text-align: center; } .ar { text-align: right; }
+    .lr { display: flex; justify-content: space-between; } .lr .ar { padding-left: 6mm; }
+    .sig.al > div { text-align: center; margin-left: 0; margin-right: 45%%; } .sig.ac > div { margin-left: 22.5%%; margin-right: 22.5%%; }
     .sig .seal-at { position: absolute; right: 100%%; top: -6mm; margin-right: 4mm; }
     .seal { width: 30mm; height: 30mm; border: 0.8pt dashed #888; border-radius: 50%%; display: flex; align-items: center;
             justify-content: center; text-align: center; color: #888; font-size: %(small)spt; line-height: 1.2; }
