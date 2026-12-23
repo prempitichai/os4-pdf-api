@@ -38,11 +38,13 @@ _GLUE = [
     re.compile(r'(พ\.ศ\.|ค\.ศ\.) *(?=\d)'),                                         # พ.ศ. 2569
     re.compile(r'(ครั้งที่|วาระที่|ข้อ|มาตรา|เลขที่|ร้อยละ|หุ้นละ|ลำดับที่|เวลา|วันที่|จำนวน) +(?=\d)'),
 ]
-_NAME = re.compile(r'((?:นางสาว|นาง|นาย|ดร\.))(\S{1,30})(?: (\S{1,30}))?')   # คำนำหน้าติดชื่อแล้ว (tight_titles)
+_NAME = re.compile(r'((?:นางสาว|นาง|นาย|ดร\.))(\S{1,30})(?!\S)(?: (\S{1,30})(?!\S))?')   # คำนำหน้าติดชื่อแล้ว (tight_titles) ; ต้องจบคำใน 30 ตัว — "นายหน้า บริษัทจัดการ…" เคยถูกตัดกลางคำ
 _COMPANY = re.compile(r'(บริษัท) ((?:\S{1,30} ){0,6}?)(จำกัด(?: \(มหาชน\))?)')
 _TOKEN = re.compile(r'(<[^>]+>|&[#\w]+;)')
 _NB_RUN = re.compile('[^\\s\u00a0]+(?:\u00a0[^\\s\u00a0]+)+')
 _JT = re.compile(r'(<div class="jt[^"]*">)(.*?)(</div>)', re.S)
+_CELL = re.compile(r'(<td[^>]*>)(.*?)(</td>)', re.S)
+_TH_RUN = re.compile('[\u0e01-\u0e4e]{2,}')
 
 
 def _nw(s):
@@ -102,6 +104,26 @@ def smart_breaks(html):
     return ''.join(out)
 
 
+def _cell_words(html):
+    """ช่องตาราง: คั่นคำไทยด้วย U+200B และห้ามขึ้นบรรทัดในคำ
+    WeasyPrint หาจุดขึ้นบรรทัดจากข้อความที่ตัดสั้นตามความกว้างช่อง — คำที่ขาดครึ่งทำให้ตัวตัดคำแบ่งผิด ("ของบ / ริษัท")"""
+    def words(m):
+        t = m.group(0)
+        cuts = [0] + sorted(thai_breaks(t) or ()) + [len(t)]
+        return '\u200b'.join(_nw(t[a:b]) for a, b in zip(cuts, cuts[1:]))
+
+    def cell(m):
+        out, keep = [], 0
+        for part in _TOKEN.split(m.group(2)):
+            if part.startswith('<span class="nw"'):
+                keep += 1
+            elif part == '</span>' and keep:
+                keep -= 1
+            out.append(part if keep or part[:1] in ('<', '&') else _TH_RUN.sub(words, part))
+        return m.group(1) + ''.join(out) + m.group(3)
+    return _CELL.sub(cell, html)
+
+
 def _thead(html):
     """แถวหัวตาราง (แถวแรกที่มี <th>) → <thead> : WeasyPrint พิมพ์ซ้ำเมื่อตารางขึ้นหน้าใหม่"""
     return re.sub(r'(<table[^>]*>)\s*(<tr>(?:(?!</tr>).)*?<th[\s>].*?</tr>)', r'\1<thead>\2</thead>', html, flags=re.S)
@@ -139,6 +161,7 @@ def _css(doc_number):
     th { font-weight: bold; text-align: center; vertical-align: middle; }
     table.vt { page-break-inside: avoid; }
     .pg { page-break-before: always; }
+    .keep { page-break-inside: avoid; }   /* ย่อหน้าท้าย + ช่องลงนาม อยู่หน้าเดียวกัน */
     .wn th, .wn td { border-color: #888; font-size: %(small2)spt; padding: 0.6mm 1.6mm; }
     .sig { margin-top: 14mm; page-break-inside: avoid; }
     .sig > div { text-align: center; margin: 16mm 0 0 45%%; position: relative; }
@@ -173,7 +196,7 @@ def build_minutes_html(html, doc_number=''):
     body = re.sub(r'<img\b(?![^>]*\ssrc="data:)[^>]*>', '', body, flags=re.I)
     body = re.sub(r'\sstyle="[^"]*"', '', body)            # ระยะ / ขนาดของหน้าพิมพ์ใน GAS ไม่ใช้ — ใช้ CSS ชุดนี้
     body = _sign_images(body)
-    body = _thead(smart_breaks(body))
+    body = _thead(_cell_words(smart_breaks(body)))
     body = _JT.sub(lambda x: x.group(1) + justify_html(x.group(2)) + x.group(3), body)
     return ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>%s</style></head><body>%s</body></html>'
             % (_css(doc_number), body))
