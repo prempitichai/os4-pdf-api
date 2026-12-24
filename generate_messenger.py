@@ -602,13 +602,13 @@ def generate_messenger_pdf(data):
         'bc': 'bc',
         'b2b': 'b2b',
         'fahcloud': 'fahcloud',
-        'v1': 'v1', 'scmv1': 'v1',
     }
     ent = _ENTITY_NORM.get(ent, ent)
 
-    _LABEL_X = [69.0, 168.0, 267.0, 366.0, 465.0]
+    # ไม่มีช่อง SCM V1 — ผู้ใช้สั่งเอาออกจากใบสั่งงาน (2026-12-24)
+    _LABEL_X = [69.0, 192.8, 316.6, 440.5]
     _ENT_ROW1 = [('SCM Tech', 'scmtech'), ('SCM S', 'scms'),
-                 ('SCM C',    'scmc'),    ('SCM V1', 'v1'), ('Holding', 'holding')]
+                 ('SCM C',    'scmc'),    ('Holding', 'holding')]
     _ENT_ROW2 = [('Cyber', 'cyber'), ('BC', 'bc'),
                  ('B2B',   'b2b'),   ('Fahcloud', 'fahcloud')]
 
@@ -619,7 +619,7 @@ def generate_messenger_pdf(data):
         _chk(cv, _LABEL_X[i] - 20, 133, key == ent, label)
 
     # Separator after entity band
-    _sep(cv, 158)
+    _sep(cv, 152)   # 158 ทับการันต์ของ "รถยนต์"
 
     # ── Vehicle/Urgency/Dates section band (t=159–248) ────────────────────
     VSEC_TOP = 159
@@ -684,7 +684,7 @@ def generate_messenger_pdf(data):
         cv.drawCentredString((val_nm_x + RX) / 2, Y(T_MSG), out[0])
 
     # Separator before content sections
-    _sep(cv, 256)
+    _sep(cv, 249)   # 256 ทับวรรณยุกต์ของหัวข้อ
 
     # ── รายละเอียดของงาน: label t=267, table t=280–490 (11 rows) ──────────
     _accent_bar(cv, 267)
@@ -702,12 +702,12 @@ def generate_messenger_pdf(data):
     ret_done  = _draw_doc_table(cv, ret_items, 507, 597)
 
     # ── สถานที่: แบ่งช่องแยก (t=601–677) ────────────────────────────────────
-    _accent_bar(cv, 604)
+    _accent_bar(cv, 607)
     cv.setFont(FB, FS_LBL); cv.setFillColor(C)
-    cv.drawString(LX, Y(604), L('สถานที่ ส่งงาน-รับงาน:'))
+    cv.drawString(LX, Y(607), L('สถานที่ ส่งงาน-รับงาน:'))
 
-    # บริษัท / สถานที่ (t=619)
-    _loc_field(cv, LX + 8, 619, L('บริษัท / สถานที่ :'),
+    # บริษัท / สถานที่ (t=622)
+    _loc_field(cv, LX + 8, 622, L('บริษัท / สถานที่ :'),
                _s(d.get('locationCompany', d.get('location'))))
 
     # ที่อยู่ (t=640 + overflow t=658) — fallback to old field name 'locationDetail'
