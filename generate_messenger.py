@@ -379,12 +379,20 @@ def _with_qty(lines, total_qty=None):
     return [(t, q or '1') for t, q in out]
 
 
+COL_NUM  = LX + 35
+COL_QTY  = RX - 68       # เดิม 52 — หัวคอลัมน์ "จำนวน (ฉบับ)" ล้นขอบตาราง
+MAX_ITEM_LINES = 30      # ต่อหนึ่งรายการ — น้อยกว่าหน้าต่อหนึ่งหน้า (39 แถว) หน้าต่อจึงคืบหน้าเสมอ
+
+
+def _item_lines(cv, items, fs):
+    """ข้อความของแต่ละรายการตัดเป็นบรรทัดตามความกว้างช่อง (เดิมบรรทัดเดียว ชื่อยาวขึ้น "…")"""
+    return [wrap_text(lambda t: cv.stringWidth(t, F, fs), _s(it[0]), COL_QTY - COL_NUM - 12, MAX_ITEM_LINES) for it in items]
+
+
 def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     """Draw numbered document table: ลำดับ | รายการเอกสาร | จำนวน (ฉบับ)
     items = [(ข้อความ, จำนวน)] ; start_no = เลขลำดับของแถวแรก ; more = จำนวนรายการที่ยังเหลือ (พิมพ์บอกในแถวสุดท้าย)
-    คืนจำนวนรายการที่วาดได้"""
-    COL_NUM  = LX + 35
-    COL_QTY  = RX - 68       # เดิม 52 — หัวคอลัมน์ "จำนวน (ฉบับ)" ล้นขอบตาราง
+    รายการที่ชื่อยาวใช้หลายแถว ; คืนจำนวนรายการที่วาดได้ (ไม่แบ่งรายการข้ามหน้า)"""
     HEADER_H = 20
     ROW_H    = 16
     FS_TBL   = th_pt(14)
@@ -392,11 +400,21 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     BOX_T    = BOX_DAT
     max_rows = max(1, int((t_end - t_start - HEADER_H) / ROW_H))
     # [2026-12-17] เกินตารางไม่กี่แถว → ย่อแถว/ตัวอักษรให้จบในหน้าเดียว (เช่น สิ่งนำกลับ 5 รายการ เดิมได้ 3 แถว + "ต่อหน้าถัดไป")
-    if not more and len(items) > max_rows and (t_end - t_start - HEADER_H - 4) / len(items) >= 13.2:
-        ROW_H, FS_TBL, BOX_T = 13.2, th_pt(13), th_box(13)
-        max_rows = len(items)
-    fit_rows = max_rows - 1 if (more or len(items) > max_rows) else max_rows   # เหลือแถวสุดท้ายไว้บอกว่ามีต่อ
-    row_items = items[:fit_rows]
+    lines = _item_lines(cv, items, FS_TBL)
+    total = sum(map(len, lines))
+    if not more and total > max_rows:
+        small = _item_lines(cv, items, th_pt(13))
+        n = sum(map(len, small))
+        if (t_end - t_start - HEADER_H - 4) / n >= 13.2:
+            ROW_H, FS_TBL, BOX_T = 13.2, th_pt(13), th_box(13)
+            lines, total, max_rows = small, n, n
+    fit_rows = max_rows - 1 if (more or total > max_rows) else max_rows   # เหลือแถวสุดท้ายไว้บอกว่ามีต่อ
+    row_items, used = [], 0
+    for it, ln in zip(items, lines):
+        if used + len(ln) > fit_rows:
+            break
+        row_items.append((it, ln, used))
+        used += len(ln)
     left = len(items) - len(row_items) + more
 
     # ── Header ────────────────────────────────────────────────────────────────
@@ -425,42 +443,34 @@ def _draw_doc_table(cv, items, t_start, t_end, start_no=1, more=0):
     cv.line(COL_QTY, Y(t_start), COL_QTY, h_bot)
 
     # ── Data rows ─────────────────────────────────────────────────────────────
-    for i in range(max_rows):
+    for i, (it, ln, at) in enumerate(row_items):
+        r_top = Y(t_start + HEADER_H + at * ROW_H)
+        r_bot = r_top - len(ln) * ROW_H
+        text_y = r_top - ROW_H + (ROW_H - BOX_T) / 2   # บรรทัดแรก — เลขลำดับและจำนวนอยู่บรรทัดนี้
+        if i % 2 == 1:
+            cv.setFillColor(HexColor('#f4f5ff'))
+            cv.rect(LX, r_bot, RX - LX, r_top - r_bot, fill=1, stroke=0)
+        cv.setStrokeColor(HexColor('#e0e0e8')); cv.setLineWidth(0.3)
+        cv.line(LX, r_bot, RX, r_bot)
+        cv.line(COL_NUM, r_top, COL_NUM, r_bot)
+        cv.line(COL_QTY, r_top, COL_QTY, r_bot)
+
+        cv.setFont(F, FS_TBL); cv.setFillColor(C)
+        cv.drawCentredString((LX + COL_NUM) / 2, text_y, str(start_no + i))
+        cv.drawCentredString((COL_QTY + RX) / 2, text_y, str(it[1]))
+        cv.setFillColor(CF)
+        for k, txt in enumerate(ln):
+            cv.drawString(COL_NUM + 6, text_y - k * ROW_H, txt)
+
+    for i in range(used, max_rows):
         r_bot = Y(t_start + HEADER_H + (i + 1) * ROW_H)
         r_top = r_bot + ROW_H
-        text_y = r_bot + (ROW_H - BOX_T) / 2
-        max_w = COL_QTY - COL_NUM - 12
-
-        if i < len(row_items):
-            # filled row
-            if i % 2 == 1:
-                cv.setFillColor(HexColor('#f4f5ff'))
-                cv.rect(LX, r_bot, RX - LX, ROW_H, fill=1, stroke=0)
-            cv.setStrokeColor(HexColor('#e0e0e8')); cv.setLineWidth(0.3)
-            cv.line(LX, r_bot, RX, r_bot)
-            cv.line(COL_NUM, r_top, COL_NUM, r_bot)
-            cv.line(COL_QTY, r_top, COL_QTY, r_bot)
-
-            cv.setFont(F, FS_TBL); cv.setFillColor(C)
-            ns = str(start_no + i)
-            nw = cv.stringWidth(ns, F, FS_TBL)
-            cv.drawString(LX + (COL_NUM - LX - nw) / 2, text_y, ns)
-
-            # ข้อความยาวเกินช่อง → ตัดที่รอยต่อคำและลงท้าย "…" (เดิมตัดเงียบ ๆ ไม่มีเครื่องหมาย)
-            txt = wrap_text(lambda t: cv.stringWidth(t, F, FS_TBL), _s(row_items[i][0]), max_w, 1)[0]
-            cv.setFont(F, FS_TBL); cv.setFillColor(CF)
-            cv.drawString(COL_NUM + 6, text_y, txt)
-
-            cv.setFont(F, FS_TBL); cv.setFillColor(C)
-            qs = str(row_items[i][1])
-            qw = cv.stringWidth(qs, F, FS_TBL)
-            cv.drawString(COL_QTY + (RX - COL_QTY - qw) / 2, text_y, qs)
-        elif i == len(row_items) and left > 0:
+        if i == used and left > 0:
             # รายการไม่พอตาราง → บอกว่ามีต่อ (เดิมรายการที่เกินหายไปเฉย ๆ)
             cv.setStrokeColor(HexColor('#e0e0e8')); cv.setLineWidth(0.3)
             cv.line(LX, r_bot, RX, r_bot)
             cv.setFont(FB, FS_TBL); cv.setFillColor(C_ACCENT)
-            cv.drawString(COL_NUM + 6, text_y, L('มีต่อหน้าถัดไปอีก {จำนวน} รายการ', {'จำนวน': left}))
+            cv.drawString(COL_NUM + 6, r_bot + (ROW_H - BOX_T) / 2, L('มีต่อหน้าถัดไปอีก {จำนวน} รายการ', {'จำนวน': left}))
         else:
             # empty filler row — แสดง grid เบาๆ เพื่อ fill space
             cv.setStrokeColor(HexColor('#eceeff')); cv.setLineWidth(0.2)
@@ -813,13 +823,14 @@ def generate_messenger_pdf(data):
         t = 110
         nxt = []
         for title, items, done in rest:
-            if done < len(items) and t < 700:
+            remaining = items[done:]
+            sizes = [len(x) for x in _item_lines(cv, remaining, th_pt(14))]
+            rows_here = int((780 - (t + 13) - 20) / 16)
+            if remaining and t < 700 and (sizes[0] < rows_here or sum(sizes) <= rows_here):   # รายการแรกต้องลงได้ ไม่งั้นไปหน้าใหม่
                 _accent_bar(cv, t)
                 cv.setFont(FB, FS_LBL); cv.setFillColor(C)
                 cv.drawString(LX, Y(t), title)
-                remaining = items[done:]
-                rows_here = int((780 - (t + 13) - 20) / 16)
-                t_end = t + 13 + 20 + 16 * min(len(remaining) + (1 if len(remaining) > rows_here else 0), rows_here)
+                t_end = t + 13 + 20 + 16 * min(sum(sizes), rows_here)
                 n = _draw_doc_table(cv, remaining, t + 13, t_end, start_no=done + 1)
                 done += n
                 t = t_end + 22
