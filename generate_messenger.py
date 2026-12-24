@@ -260,6 +260,16 @@ def _paren_chk(cv, x, yt, checked, label):
     cv.drawString(bx + sz + 4, Y(yt), ') ' + label)
 
 
+def _fit(cv, val, max_w, lines=1, font=F):
+    """ย่อตัวอักษร 14 → 9 จนข้อความพอดีช่อง คืน (ขนาด, [บรรทัด]) ; เล็กสุดแล้วยังเกิน → ท้ายบรรทัดสุดท้ายเป็น "…" (เดิมล้นขอบกระดาษ / ทับช่องข้าง ๆ)"""
+    for pt in range(14, 8, -1):
+        fs = th_pt(pt)
+        out = wrap_text(lambda t: cv.stringWidth(t, font, fs), val, max_w, lines)
+        if ''.join(''.join(out).split()) == ''.join(str(val).split()):
+            break
+    return fs, out
+
+
 def _loc_field(cv, lx, yt, label, val, end_x=None):
     """Sub-field ในส่วน สถานที่: label สีเทา 11pt + thin underline + value ซ้าย"""
     end_x = end_x or RX
@@ -273,9 +283,9 @@ def _loc_field(cv, lx, yt, label, val, end_x=None):
     cv.line(dot_x1, Y(yt) - 2, end_x, Y(yt) - 2)
     cv.setLineWidth(1.0)
     if val:
-        vw = cv.stringWidth(val, F, FS_DAT)
-        cv.setFont(F, FS_DAT); cv.setFillColor(CF)
-        cv.drawString(dot_x1 + 2, Y(yt), val)
+        fs, out = _fit(cv, val, end_x - dot_x1 - 2)
+        cv.setFont(F, fs); cv.setFillColor(CF)
+        cv.drawString(dot_x1 + 2, Y(yt), out[0])
 
 
 def _vdots(cv, x, yt, val, end_x):
@@ -476,10 +486,9 @@ def _rcol_field(cv, lx, yt, label, val, end_x):
     cv.line(val_x, Y(yt) - 2, end_x, Y(yt) - 2)
     cv.setLineWidth(1.0)
     if val:
-        vw = cv.stringWidth(val, F, FS_DAT)
-        mid_x = val_x + (end_x - val_x - vw) / 2
-        cv.setFont(F, FS_DAT); cv.setFillColor(CF)
-        cv.drawString(mid_x, Y(yt), val)
+        fs, out = _fit(cv, val, end_x - val_x)
+        cv.setFont(F, fs); cv.setFillColor(CF)
+        cv.drawCentredString((val_x + end_x) / 2, Y(yt), out[0])
 
 
 def _sep(cv, t, color=None, lw=0.5):
@@ -583,12 +592,13 @@ def generate_messenger_pdf(data):
         'bc': 'bc',
         'b2b': 'b2b',
         'fahcloud': 'fahcloud',
+        'v1': 'v1', 'scmv1': 'v1',
     }
     ent = _ENTITY_NORM.get(ent, ent)
 
-    _LABEL_X = [69.0, 192.8, 316.6, 440.5]
+    _LABEL_X = [69.0, 168.0, 267.0, 366.0, 465.0]
     _ENT_ROW1 = [('SCM Tech', 'scmtech'), ('SCM S', 'scms'),
-                 ('SCM C',    'scmc'),    ('Holding', 'holding')]
+                 ('SCM C',    'scmc'),    ('SCM V1', 'v1'), ('Holding', 'holding')]
     _ENT_ROW2 = [('Cyber', 'cyber'), ('BC', 'bc'),
                  ('B2B',   'b2b'),   ('Fahcloud', 'fahcloud')]
 
@@ -641,6 +651,9 @@ def generate_messenger_pdf(data):
 
     # ── วันที่ดำเนินงาน: t=212 (22pt gap) ────────────────────────────────
     T_OPD = 212
+    job = _s(d.get('jobType'))   # ส่ง / รับ / รับและส่ง (ติ๊กทั้งสองช่อง)
+    _paren_chk(cv, 50, T_OPD, 'ส่ง' in job, L('ส่งเอกสาร'))
+    _paren_chk(cv, 165, T_OPD, 'รับ' in job, L('รับเอกสาร'))
     _rcol_field(cv, 310, T_OPD, L('วันที่ดำเนินงาน :'), _s(d.get('operationDate')), RX)
 
     # ── ชื่อเจ้าหน้าที่: t=234 ───────────────────────────────────────────
@@ -656,10 +669,9 @@ def generate_messenger_pdf(data):
     cv.line(val_nm_x, Y(T_MSG) - 2, RX, Y(T_MSG) - 2)
     cv.setLineWidth(1.0)
     if nm_val:
-        vw_nm = cv.stringWidth(nm_val, F, FS_DAT)
-        mid_nm = val_nm_x + (RX - val_nm_x - vw_nm) / 2
-        cv.setFont(F, FS_DAT); cv.setFillColor(CF)
-        cv.drawString(mid_nm, Y(T_MSG), nm_val)
+        fs, out = _fit(cv, nm_val, RX - val_nm_x)
+        cv.setFont(F, fs); cv.setFillColor(CF)
+        cv.drawCentredString((val_nm_x + RX) / 2, Y(T_MSG), out[0])
 
     # Separator before content sections
     _sep(cv, 256)
@@ -689,33 +701,15 @@ def generate_messenger_pdf(data):
                _s(d.get('locationCompany', d.get('location'))))
 
     # ที่อยู่ (t=640 + overflow t=658) — fallback to old field name 'locationDetail'
-    addr_full = _s(d.get('locationAddress', d.get('locationDetail')))
-    if addr_full:
-        # คำนวณ fit1 ก่อน แล้วส่งแค่ fit1 ไปวาด (ป้องกัน text ซ้อนบน line 1)
-        lw_a = cv.stringWidth(L('ที่อยู่ :'), F, FS_LBL)
-        dot_x_a = LX + 8 + lw_a + 4
-        mw_a = RX - dot_x_a - 2
-        fit1 = addr_full
-        if cv.stringWidth(fit1, F, FS_DAT) > mw_a:
-            while len(fit1) > 1 and cv.stringWidth(fit1, F, FS_DAT) > mw_a:
-                fit1 = fit1[:-1]
-            # snap to word boundary (last space)
-            sp = fit1.rfind(' ')
-            if sp > len(fit1) // 3:
-                fit1 = fit1[:sp]
-        rest = addr_full[len(fit1):].lstrip()
-        _loc_field(cv, LX + 8, 640, L('ที่อยู่ :'), fit1)
-        if rest:
-            cv.setStrokeColor(HexColor('#d0d4e8')); cv.setLineWidth(0.4)
-            cv.line(LX + 8, Y(658) - 2, RX, Y(658) - 2)
-            cv.setLineWidth(1.0)
-            rw = cv.stringWidth(rest, F, FS_DAT)
-            cv.setFillColor(white)
-            cv.rect(LX + 8, Y(658) - 2, rw + 4, BOX_DAT + 3, fill=1, stroke=0)
-            cv.setFont(F, FS_DAT); cv.setFillColor(CF)
-            cv.drawString(LX + 8, Y(658), rest)
-    else:
-        _loc_field(cv, LX + 8, 640, L('ที่อยู่ :'), '')
+    addr = _s(d.get('locationAddress', d.get('locationDetail')))
+    x_a  = LX + 8 + cv.stringWidth(L('ที่อยู่ :'), F, FS_LBL) + 4
+    fs_a, out_a = _fit(cv, addr, RX - x_a - 2, lines=2) if addr else (FS_DAT, [])
+    _loc_field(cv, LX + 8, 640, L('ที่อยู่ :'), '')
+    if len(out_a) > 1:
+        _loc_field(cv, LX + 4, 658, '', '')
+    cv.setFont(F, fs_a); cv.setFillColor(CF)
+    for ln, x, t in zip(out_a, (x_a + 2, LX + 10), (640, 658)):
+        cv.drawString(x, Y(t), ln)
 
     # ผู้ติดต่อ / โทร split (t=677) — fallback to old field names
     T_CT = 677
@@ -726,9 +720,7 @@ def generate_messenger_pdf(data):
                _s(d.get('locationPhone', d.get('contactPhone'))))
 
     if remarks:
-        lw_r = cv.stringWidth(L('หมายเหตุ :'), F, FS_LBL)
-        _loc_field(cv, LX + 8, T_CT + 19, L('หมายเหตุ :'),
-                   wrap_text(lambda t: cv.stringWidth(t, F, FS_DAT), remarks, RX - (LX + 8 + lw_r + 4) - 4, 1)[0])
+        _loc_field(cv, LX + 8, T_CT + 19, L('หมายเหตุ :'), remarks)
 
     # Separator before signature section
     _sep(cv, 698 + SHIFT, color=C_BAND_BDR, lw=1.0)
@@ -762,8 +754,9 @@ def generate_messenger_pdf(data):
     cv.line(LX + lw_ord + 4, Y(T_SIG2) - 2, SIG_MID - 5, Y(T_SIG2) - 2)
     cv.setLineWidth(1.0)
     nm_ord = _s(d.get('ordererName'))
-    cv.setFont(FB, FS_DAT); cv.setFillColor(CF)
-    cv.drawString(LX + lw_ord + 4, Y(T_SIG2), nm_ord)
+    fs, out = _fit(cv, nm_ord, SIG_MID - 5 - (LX + lw_ord + 4), font=FB)
+    cv.setFont(FB, fs); cv.setFillColor(CF)
+    cv.drawString(LX + lw_ord + 4, Y(T_SIG2), out[0])
     cv.setFont(F, FS_LBL); cv.setFillColor(C)
     cv.drawString(SIG_MID, Y(T_SIG2), '/')
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
@@ -793,6 +786,9 @@ def generate_messenger_pdf(data):
     cv.setStrokeColor(C_BAND_BDR); cv.setLineWidth(0.5)
     cv.line(LX + lw_apv + 2, Y(T_SIG4) - 2, RX, Y(T_SIG4) - 2)
     cv.setLineWidth(1.0)
+    fs, out = _fit(cv, _s(d.get('approverName')), RX - (LX + lw_apv + 4), font=FB)
+    cv.setFont(FB, fs); cv.setFillColor(CF)
+    cv.drawString(LX + lw_apv + 4, Y(T_SIG4), out[0])
 
     # ── Footer ────────────────────────────────────────────────────────────
     cv.setFont(F, FS_FOOT); cv.setFillColor(CL)
